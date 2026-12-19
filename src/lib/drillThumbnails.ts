@@ -1,6 +1,7 @@
 import type { Drill, DrillTag } from '../types';
 
 const DRILL_ID_THUMBNAILS: Record<string, string> = {
+  'drill-self-protection': '/drills/court_safety-v1.webp',
   'drill-4398995ea83a80f7bec3da0277289cba': '/drills/low_post_finish-v1.webp',
   'drill-4348995ea83a807aadcfd0c5c6dff170': '/drills/offball_vcut-v1.webp',
   'drill-4338995ea83a80da9f86c95eb772360e': '/drills/interior_pass-v1.webp',
