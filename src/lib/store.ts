@@ -4,7 +4,6 @@ import {
   doc,
   onSnapshot,
   setDoc,
-  writeBatch,
 } from 'firebase/firestore';
 import { getDb, isFirebaseConfigured } from './firebase';
 import { isValidDrillTag, isValidHttpUrl } from './parsers';
@@ -277,14 +276,13 @@ export async function importNotionSeedToCloud(existingDrillIds: Set<string>, exi
     return { addedDrills: 0, addedRoutines: 0 };
   }
 
-  const batch = writeBatch(db);
   let addedDrills = 0;
   let addedRoutines = 0;
 
   for (const raw of SEED_DRILLS) {
     const clean = sanitizeDrill(raw);
     if (!existingDrillIds.has(clean.id)) {
-      batch.set(doc(db, 'drills', clean.id), clean);
+      await setDoc(doc(db, 'drills', clean.id), clean);
       addedDrills++;
     }
   }
@@ -292,13 +290,10 @@ export async function importNotionSeedToCloud(existingDrillIds: Set<string>, exi
   for (const raw of SEED_ROUTINES) {
     const clean = sanitizeRoutine(raw);
     if (!existingRoutineIds.has(clean.id)) {
-      batch.set(doc(db, 'routines', clean.id), clean);
+      await setDoc(doc(db, 'routines', clean.id), clean);
       addedRoutines++;
     }
   }
 
-  if (addedDrills > 0 || addedRoutines > 0) {
-    await batch.commit();
-  }
   return { addedDrills, addedRoutines };
 }

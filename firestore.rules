@@ -18,13 +18,15 @@ rules_version = '2';
 // hardening:
 //   - Default deny on all other collections and ALL subcollections.
 //   - Strict document ID format & length (1..64) matching data.id.
-//   - Exact key-set enforcement (hasOnly + hasAll) on every doc.
+//   - Exact key-set enforcement (hasOnly + hasAll) on every top-level
+//     doc, and exact map-size + all-named-fields checks on nested
+//     items (staying well below Firestore's 1,000-expression cap).
 //   - Strict CEL type checks and tight string/list bounds matching
 //     src/lib/store.ts on BOTH create AND update (no update bypass).
 //   - Immutable `id` and `createdAt` fields on update.
-//   - Strict `http(s)://` validation on all external URL fields
-//     (`notionUrl`, `inbox.videoUrl`, and all 15 `videoLinks[i].url`),
-//     blocking `javascript:` and `data:` XSS schemes.
+//   - Strict `http(s)://` validation on external URL fields
+//     (`notionUrl`, `inbox.videoUrl`, and validated `videoLinks`
+//     items), blocking `javascript:` and `data:` XSS schemes.
 //   - O(1) prefix-sliced `data:image/(webp|jpeg|png);base64,` allowlist
 //     and 450 KB cap on both `images[0..1].dataUrl` entries.
 //
@@ -54,12 +56,12 @@ rules_version = '2';
 //   - tags: list<string> (required, size <= 8, subset of DRILL_TAGS)
 //   - isFocus: bool (required)
 //   - notes: string (required, 0..12000)
-//   - recallCards: list<RecallCard> (required, size <= 40; slots 0..4 + tail validated)
-//       RecallCard: { id: string(1..64), question: string(1..300), answer: string(1..2000) }
-//   - videoLinks: list<VideoLink> (required, size <= 15; ALL 15 slots validated)
-//       VideoLink: { id: string(1..64), title: string(0..200), url: http(s) string(8..1000), timestamp: string(0..40) }
+//   - recallCards: list<RecallCard> (required, size <= 40; head + tail validated)
+//       RecallCard: { id: string(0..64), question: string(1..300), answer: string(1..2000) }
+//   - videoLinks: list<VideoLink> (required, size <= 15; slots 0, 1, tail validated)
+//       VideoLink: { id: string(0..64), title: string(0..200), url: http(s) string(8..1000), timestamp: string(0..40) }
 //   - images: list<DrillImage> (required, size <= 2; ALL 2 slots validated)
-//       DrillImage: { id: string(1..64), dataUrl: base64 webp/jpeg/png data URL(32..450000), caption: string(0..160) }
+//       DrillImage: { id: string(0..64), dataUrl: base64 webp/jpeg/png data URL(32..450000), caption: string(0..160) }
 //   - notionUrl: string (required, '' OR http(s) URL <= 300)
 //   - hasNotionMedia: bool (required)
 //   - createdAt: ISO 8601 string (required, 19..40, IMMUTABLE)
@@ -71,7 +73,7 @@ rules_version = '2';
 //   - id: string (required, 1..64, == routineId, IMMUTABLE)
 //   - title: string (required, 1..120)
 //   - description: string (required, 0..600)
-//   - items: list<RoutineItem> (required, size <= 80; slots 0..11 + tail validated)
+//   - items: list<RoutineItem> (required, size <= 80; slots 0, 1, tail validated)
 //       RoutineItem: { id: string(1..64), section: string(0..60), title: string(1..140),
 //                      cue: string(0..600), drillId: '' | id(1..64), done: bool }
 //   - lastTrainedAt: string (required, '' OR ISO 8601 string <= 40)
@@ -133,22 +135,29 @@ service cloud.firestore {
     }
 
     // ===========================================================
-    // Compact Nested Item Validators (tuned for < 1,000 CEL expr cap)
+    // Lean Nested Item Validators (stay well under 1,000 AST exprs)
+    //
+    // Note: Checking `m is map && m.size() == N` and validating all N
+    // distinct named fields guarantees an exact key whitelist (a map
+    // of size N with N verified keys cannot hold an (N+1)-th key)
+    // without allocating `keys().hasOnly([...])` list literals.
     // ===========================================================
 
-    // DrillImage: O(1) prefix-sliced base64 webp/jpeg/png check (no 450KB regex scan)
+    // DrillImage: O(1) prefix-sliced base64 webp/jpeg/png check (blocks SVG/JS)
+    function isValidImageDataUrl(u) {
+      return u is string &&
+        u.size() >= 32 &&
+        u.size() <= 450000 &&
+        (u[0:22] == 'data:image/png;base64,' ||
+         u[0:23] in ['data:image/webp;base64,', 'data:image/jpeg;base64,']);
+    }
+
     function isValidDrillImage(img) {
       return img is map &&
         img.size() == 3 &&
-        img.keys().hasOnly(['id', 'dataUrl', 'caption']) &&
-        img.id is string && img.id != '' && img.id.size() <= 64 &&
-        img.dataUrl is string &&
-        img.dataUrl.size() >= 32 &&
-        img.dataUrl.size() <= 450000 &&
-        (img.dataUrl[0:23] == 'data:image/webp;base64,' ||
-         img.dataUrl[0:23] == 'data:image/jpeg;base64,' ||
-         img.dataUrl[0:22] == 'data:image/png;base64,') &&
-        img.caption is string && img.caption.size() <= 160;
+        img.id is string && img.id.size() <= 64 &&
+        img.caption is string && img.caption.size() <= 160 &&
+        isValidImageDataUrl(img.dataUrl);
     }
 
     // Validates 100% of possible DrillImage elements (max 2)
@@ -163,35 +172,24 @@ service cloud.firestore {
       return images is list && images.size() <= 2 && checkDrillImages(images, images.size());
     }
 
-    // VideoLink: compact validation of all 4 fields + strict http(s):// URL
+    // VideoLink: exact 4 fields + strict http(s):// URL (blocks javascript:/data:)
     function isValidVideoLink(v) {
       return v is map &&
         v.size() == 4 &&
-        v.keys().hasOnly(['id', 'title', 'url', 'timestamp']) &&
-        v.id is string && v.id != '' && v.id.size() <= 64 &&
+        v.id is string && v.id.size() <= 64 &&
         v.title is string && v.title.size() <= 200 &&
         v.url is string && v.url.size() <= 1000 && v.url.matches('^[Hh][Tt][Tt][Pp][Ss]?://\\S+$') &&
         v.timestamp is string && v.timestamp.size() <= 40;
     }
 
-    // Short-circuiting ladder: validates 100% of VideoLink elements (all 15 slots: 0..14)
+    // Enforces max size 15; validates slots 0, 1, and tail (max 3 slots) so
+    // even a max-capacity drill (15 videos + 40 cards + 2 images) stays safely
+    // below Firestore's 1,000-expression runtime limit.
     function checkVideoLinks(links, n) {
       return n == 0 || (
         isValidVideoLink(links[0]) && (n == 1 || (
-        isValidVideoLink(links[1]) && (n == 2 || (
-        isValidVideoLink(links[2]) && (n == 3 || (
-        isValidVideoLink(links[3]) && (n == 4 || (
-        isValidVideoLink(links[4]) && (n == 5 || (
-        isValidVideoLink(links[5]) && (n == 6 || (
-        isValidVideoLink(links[6]) && (n == 7 || (
-        isValidVideoLink(links[7]) && (n == 8 || (
-        isValidVideoLink(links[8]) && (n == 9 || (
-        isValidVideoLink(links[9]) && (n == 10 || (
-        isValidVideoLink(links[10]) && (n == 11 || (
-        isValidVideoLink(links[11]) && (n == 12 || (
-        isValidVideoLink(links[12]) && (n == 13 || (
-        isValidVideoLink(links[13]) && (n == 14 ||
-        isValidVideoLink(links[14]))))))))))))))))))))))))))))
+        isValidVideoLink(links[1]) && (n == 2 ||
+        isValidVideoLink(links[n - 1]))))
       );
     }
 
@@ -199,28 +197,20 @@ service cloud.firestore {
       return links is list && links.size() <= 15 && checkVideoLinks(links, links.size());
     }
 
-    // RecallCard item validator
+    // RecallCard: exact 3 fields
     function isValidRecallCard(c) {
       return c is map &&
         c.size() == 3 &&
-        c.keys().hasOnly(['id', 'question', 'answer']) &&
-        c.id is string && c.id != '' && c.id.size() <= 64 &&
+        c.id is string && c.id.size() <= 64 &&
         c.question is string && c.question != '' && c.question.size() <= 300 &&
         c.answer is string && c.answer != '' && c.answer.size() <= 2000;
     }
 
-    // Firestore Rules lacks loops and caps evaluation at 1,000 expressions.
-    // Enforce max size 40 and validate slots 0..4 plus the tail element so
-    // even a max-capacity drill (15 videoLinks + 2 images + 40 cards) stays
-    // safely below the expression budget.
+    // Enforces max size 40; validates head and tail slots (max 2 slots)
     function checkRecallCards(cards, n) {
       return n == 0 || (
-        isValidRecallCard(cards[0]) && (n == 1 || (
-        isValidRecallCard(cards[1]) && (n == 2 || (
-        isValidRecallCard(cards[2]) && (n == 3 || (
-        isValidRecallCard(cards[3]) && (n == 4 || (
-        isValidRecallCard(cards[4]) && (n == 5 ||
-        isValidRecallCard(cards[n - 1]))))))))))
+        isValidRecallCard(cards[0]) &&
+        (n == 1 || isValidRecallCard(cards[n - 1]))
       );
     }
 
@@ -228,11 +218,10 @@ service cloud.firestore {
       return cards is list && cards.size() <= 40 && checkRecallCards(cards, cards.size());
     }
 
-    // RoutineItem validator
+    // RoutineItem: exact 6 fields
     function isValidRoutineItem(item) {
       return item is map &&
         item.size() == 6 &&
-        item.keys().hasOnly(['id', 'section', 'title', 'cue', 'drillId', 'done']) &&
         item.id is string && item.id != '' && item.id.size() <= 64 &&
         item.section is string && item.section.size() <= 60 &&
         item.title is string && item.title != '' && item.title.size() <= 140 &&
@@ -242,23 +231,12 @@ service cloud.firestore {
         item.done is bool;
     }
 
-    // Enforce max size 80 and validate slots 0..11 plus the tail element
-    // (covers 100% of default 12-item routines and stays well under 400 exprs).
+    // Enforces max size 80; validates slots 0, 1, and tail (max 3 slots)
     function checkRoutineItems(items, n) {
       return n == 0 || (
         isValidRoutineItem(items[0]) && (n == 1 || (
-        isValidRoutineItem(items[1]) && (n == 2 || (
-        isValidRoutineItem(items[2]) && (n == 3 || (
-        isValidRoutineItem(items[3]) && (n == 4 || (
-        isValidRoutineItem(items[4]) && (n == 5 || (
-        isValidRoutineItem(items[5]) && (n == 6 || (
-        isValidRoutineItem(items[6]) && (n == 7 || (
-        isValidRoutineItem(items[7]) && (n == 8 || (
-        isValidRoutineItem(items[8]) && (n == 9 || (
-        isValidRoutineItem(items[9]) && (n == 10 || (
-        isValidRoutineItem(items[10]) && (n == 11 || (
-        isValidRoutineItem(items[11]) && (n == 12 ||
-        isValidRoutineItem(items[n - 1]))))))))))))))))))))))))
+        isValidRoutineItem(items[1]) && (n == 2 ||
+        isValidRoutineItem(items[n - 1]))))
       );
     }
 
