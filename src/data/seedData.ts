@@ -136,10 +136,17 @@ export const SEED_DRILLS: Drill[] = [
     "isFocus": false,
     "notes": "jab dribble pullup: 不要看球，",
     "recallCards": [],
-    "videoLinks": [],
+    "videoLinks": [
+      {
+        "id": "pdf-shooting-flow",
+        "title": "Shooting Flow - KP ELITE (PDF)",
+        "url": "https://court-lab-7e365.web.app/docs/shooting-flow-v1.pdf",
+        "timestamp": ""
+      }
+    ],
     "images": [],
     "notionUrl": "https://www.notion.so/42e8995ea83a806d92f3fe0b8e35eccc",
-    "hasNotionMedia": true,
+    "hasNotionMedia": false,
     "createdAt": "2026-12-06T08:35:00.000Z",
     "updatedAt": "2026-12-06T08:35:00.000Z"
   },
@@ -727,6 +734,12 @@ export const SEED_DRILLS: Drill[] = [
       }
     ],
     "videoLinks": [
+      {
+        "id": "pdf-shooting-flow",
+        "title": "Shooting Flow - KP ELITE (PDF)",
+        "url": "https://court-lab-7e365.web.app/docs/shooting-flow-v1.pdf",
+        "timestamp": ""
+      },
       {
         "id": "vid-1",
         "title": "Split Feet Air Pass Drill (YouTube)",

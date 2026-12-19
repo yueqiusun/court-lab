@@ -32,7 +32,17 @@ export function extractTimestampFromUrl(url: string): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+export function isPdfUrl(url: string): boolean {
+  try {
+    const pathname = new URL(url).pathname.toLowerCase();
+    return pathname.endsWith('.pdf');
+  } catch {
+    return url.toLowerCase().includes('.pdf');
+  }
+}
+
 export function getVideoPlatformLabel(url: string): string {
+  if (isPdfUrl(url)) return 'PDF 文档';
   try {
     const host = new URL(url).hostname.toLowerCase();
     if (host.includes('bilibili') || host.includes('b23.tv') || host.includes('bili2233')) {
