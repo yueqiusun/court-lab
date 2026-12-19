@@ -24,6 +24,9 @@ import {
   loadInitialLocalData,
   removeDrill,
   removeRoutine,
+  sanitizeDrill,
+  sanitizeInboxNote,
+  sanitizeRoutine,
   saveLocalSnapshot,
   subscribeCloudData,
   syncMissingRoutinesToCloud,
@@ -71,6 +74,7 @@ export function App() {
   const [importingSeed, setImportingSeed] = useState(false);
   const [migratingScratchpad, setMigratingScratchpad] = useState(false);
   const [syncingRoutines, setSyncingRoutines] = useState(false);
+  const [pendingWrites, setPendingWrites] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -78,6 +82,19 @@ export function App() {
     window.setTimeout(() => {
       setToast((prev) => (prev === msg ? null : prev));
     }, 3200);
+  };
+
+  const trackCloudWrite = (
+    task: () => Promise<unknown>,
+    onFail: (err: unknown) => void
+  ) => {
+    if (!isFirebaseConfigured) return;
+    setPendingWrites((c) => c + 1);
+    void task()
+      .catch((err) => onFail(err))
+      .finally(() => {
+        setPendingWrites((c) => Math.max(0, c - 1));
+      });
   };
 
   // Initialize local or cloud subscriptions
@@ -137,136 +154,156 @@ export function App() {
     return !routines.some((r) => r.id === 'routine-xianyu');
   }, [routines]);
 
-  // Drill CRUD
-  const handleSaveDrill = async (drill: Drill) => {
-    try {
-      const clean = await upsertDrill(drill);
-      if (!isFirebaseConfigured) {
-        setDrills((prev) => {
-          const exists = prev.some((d) => d.id === clean.id);
-          const next = exists
-            ? prev.map((d) => (d.id === clean.id ? clean : d))
-            : [clean, ...prev];
-          saveLocalSnapshot({ drills: next });
-          return next;
-        });
-      }
-      setSelectedDrillId(clean.id);
-      if (promotePrefill) {
-        setPromotePrefill(null);
-        setActiveTab('drills');
-        showToast(`已转为动作「${clean.title}」`);
-      } else {
-        showToast(editingDrill ? '动作已更新' : `已新建动作「${clean.title}」`);
-      }
-    } catch (err) {
-      showToast(
-        err instanceof Error ? `保存失败：${err.message}` : '保存动作失败'
-      );
+  // Drill CRUD (instant optimistic UI + background cloud sync)
+  const handleSaveDrill = (drill: Drill) => {
+    const clean = sanitizeDrill(drill);
+    const prevSnapshot = drills;
+    setDrills((prev) => {
+      const exists = prev.some((d) => d.id === clean.id);
+      const next = (
+        exists ? prev.map((d) => (d.id === clean.id ? clean : d)) : [clean, ...prev]
+      ).sort((a, b) => {
+        if (a.isFocus !== b.isFocus) return a.isFocus ? -1 : 1;
+        return b.updatedAt.localeCompare(a.updatedAt);
+      });
+      if (!isFirebaseConfigured) saveLocalSnapshot({ drills: next });
+      return next;
+    });
+    setSelectedDrillId(clean.id);
+
+    if (promotePrefill) {
+      setPromotePrefill(null);
+      setActiveTab('drills');
+      showToast(`已转为动作「${clean.title}」`);
+    } else {
+      showToast(editingDrill ? '动作已更新' : `已新建动作「${clean.title}」`);
     }
+
+    trackCloudWrite(
+      () => upsertDrill(clean),
+      (err) => {
+        setDrills(prevSnapshot);
+        showToast(
+          err instanceof Error ? `云端保存失败：${err.message}` : '云端保存动作失败'
+        );
+      }
+    );
   };
 
-  const handleDeleteDrill = async (drill: Drill) => {
+  const handleDeleteDrill = (drill: Drill) => {
     if (!window.confirm(`确定删除动作「${drill.title}」吗？删除后无法恢复。`)) {
       return;
     }
-    try {
-      await removeDrill(drill.id);
-      if (!isFirebaseConfigured) {
-        setDrills((prev) => {
-          const next = prev.filter((d) => d.id !== drill.id);
-          saveLocalSnapshot({ drills: next });
-          return next;
-        });
-      }
-      if (selectedDrillId === drill.id) {
-        setSelectedDrillId(null);
-      }
-      showToast(`已删除「${drill.title}」`);
-    } catch (err) {
-      showToast(
-        err instanceof Error ? `删除失败：${err.message}` : '删除失败'
-      );
+    const prevSnapshot = drills;
+    setDrills((prev) => {
+      const next = prev.filter((d) => d.id !== drill.id);
+      if (!isFirebaseConfigured) saveLocalSnapshot({ drills: next });
+      return next;
+    });
+    if (selectedDrillId === drill.id) {
+      setSelectedDrillId(null);
     }
+    showToast(`已删除「${drill.title}」`);
+
+    trackCloudWrite(
+      () => removeDrill(drill.id),
+      (err) => {
+        setDrills(prevSnapshot);
+        showToast(
+          err instanceof Error ? `云端删除失败：${err.message}` : '云端删除失败'
+        );
+      }
+    );
   };
 
-  const handleToggleDrillFocus = async (drill: Drill) => {
-    const updated: Drill = {
+  const handleToggleDrillFocus = (drill: Drill) => {
+    const clean = sanitizeDrill({
       ...drill,
       isFocus: !drill.isFocus,
       updatedAt: new Date().toISOString(),
-    };
-    try {
-      const clean = await upsertDrill(updated);
-      if (!isFirebaseConfigured) {
-        setDrills((prev) => {
-          const next = prev.map((d) => (d.id === clean.id ? clean : d));
-          saveLocalSnapshot({ drills: next });
-          return next;
+    });
+    const prevSnapshot = drills;
+    setDrills((prev) => {
+      const next = prev
+        .map((d) => (d.id === clean.id ? clean : d))
+        .sort((a, b) => {
+          if (a.isFocus !== b.isFocus) return a.isFocus ? -1 : 1;
+          return b.updatedAt.localeCompare(a.updatedAt);
         });
-      }
-      showToast(clean.isFocus ? '已加入 FOCUS 重点并置顶' : '已取消 FOCUS');
-    } catch (err) {
-      showToast(
-        err instanceof Error ? `更新失败：${err.message}` : '更新失败'
-      );
-    }
-  };
+      if (!isFirebaseConfigured) saveLocalSnapshot({ drills: next });
+      return next;
+    });
+    showToast(clean.isFocus ? '已加入 FOCUS 重点并置顶' : '已取消 FOCUS');
 
-  // Routine CRUD
-  const handleSaveRoutine = async (routine: Routine, customToast?: string) => {
-    try {
-      const clean = await upsertRoutine(routine);
-      if (!isFirebaseConfigured) {
-        setRoutines((prev) => {
-          const exists = prev.some((r) => r.id === clean.id);
-          const next = exists
-            ? prev.map((r) => (r.id === clean.id ? clean : r))
-            : [clean, ...prev];
-          saveLocalSnapshot({ routines: next });
-          return next;
-        });
-      }
-      if (customToast) {
-        showToast(customToast);
-      } else {
+    trackCloudWrite(
+      () => upsertDrill(clean),
+      (err) => {
+        setDrills(prevSnapshot);
         showToast(
-          editingRoutine ? '课表已保存' : `已保存课表「${clean.title}」`
+          err instanceof Error ? `云端更新失败：${err.message}` : '云端更新失败'
         );
       }
-    } catch (err) {
-      showToast(
-        err instanceof Error ? `保存失败：${err.message}` : '保存课表失败'
-      );
-    }
+    );
   };
 
-  const handleDeleteRoutine = async (routine: Routine) => {
-    if (!window.confirm(`确定删除课表「${routine.title}」吗？`)) return;
-    try {
-      await removeRoutine(routine.id);
-      if (!isFirebaseConfigured) {
-        setRoutines((prev) => {
-          const next = prev.filter((r) => r.id !== routine.id);
-          saveLocalSnapshot({ routines: next });
-          return next;
-        });
+  // Routine CRUD (instant 0ms optimistic UI + background cloud sync)
+  const handleSaveRoutine = (routine: Routine, customToast?: string) => {
+    const clean = sanitizeRoutine(routine);
+    const prevSnapshot = routines;
+    setRoutines((prev) => {
+      const exists = prev.some((r) => r.id === clean.id);
+      const next = exists
+        ? prev.map((r) => (r.id === clean.id ? clean : r))
+        : [clean, ...prev];
+      if (!isFirebaseConfigured) saveLocalSnapshot({ routines: next });
+      return next;
+    });
+
+    if (customToast) {
+      showToast(customToast);
+    } else {
+      showToast(editingRoutine ? '课表已保存' : `已保存课表「${clean.title}」`);
+    }
+
+    trackCloudWrite(
+      () => upsertRoutine(clean),
+      (err) => {
+        setRoutines(prevSnapshot);
+        showToast(
+          err instanceof Error ? `云端保存失败：${err.message}` : '云端保存课表失败'
+        );
       }
-      showToast(`已删除课表「${routine.title}」`);
-    } catch (err) {
-      showToast(
-        err instanceof Error ? `删除失败：${err.message}` : '删除失败'
-      );
-    }
+    );
   };
 
-  // Unified Inbox Scratchpad save
-  const handleSaveScratchpadContent = async (
+  const handleDeleteRoutine = (routine: Routine) => {
+    if (!window.confirm(`确定删除课表「${routine.title}」吗？`)) return;
+    const prevSnapshot = routines;
+    setRoutines((prev) => {
+      const next = prev.filter((r) => r.id !== routine.id);
+      if (!isFirebaseConfigured) saveLocalSnapshot({ routines: next });
+      return next;
+    });
+    showToast(`已删除课表「${routine.title}」`);
+
+    trackCloudWrite(
+      () => removeRoutine(routine.id),
+      (err) => {
+        setRoutines(prevSnapshot);
+        showToast(
+          err instanceof Error ? `云端删除失败：${err.message}` : '云端删除失败'
+        );
+      }
+    );
+  };
+
+  // Unified Inbox Scratchpad save (optimistic + background cloud sync)
+  const handleSaveScratchpadContent = (
     nextContent: string,
     options?: { silent?: boolean }
   ) => {
     const now = new Date().toISOString();
-    const note: InboxNote = {
+    const clean = sanitizeInboxNote({
       id: SCRATCHPAD_ID,
       content: nextContent,
       suggestedTag: '',
@@ -275,25 +312,29 @@ export function App() {
       archived: false,
       createdAt: scratchpad?.createdAt ?? now,
       updatedAt: now,
-    };
-    try {
-      const clean = await upsertInboxNote(note);
-      if (!isFirebaseConfigured) {
-        const next = [clean];
-        setInbox(next);
-        saveLocalSnapshot({ inbox: next });
-      }
-      if (!options?.silent) {
-        showToast('随手记已保存');
-      }
-    } catch (err) {
-      showToast(
-        err instanceof Error
-          ? `保存失败：${err.message}`
-          : '保存随手记失败'
-      );
-      throw err;
+    });
+    const prevSnapshot = inbox;
+    setInbox((prev) => {
+      const exists = prev.some((n) => n.id === clean.id);
+      const next = exists
+        ? prev.map((n) => (n.id === clean.id ? clean : n))
+        : [clean, ...prev];
+      if (!isFirebaseConfigured) saveLocalSnapshot({ inbox: next });
+      return next;
+    });
+    if (!options?.silent) {
+      showToast('随手记已保存');
     }
+
+    trackCloudWrite(
+      () => upsertInboxNote(clean),
+      (err) => {
+        setInbox(prevSnapshot);
+        showToast(
+          err instanceof Error ? `随手记云端保存失败：${err.message}` : '保存随手记失败'
+        );
+      }
+    );
   };
 
   const handleMigrateScratchpad = async () => {
@@ -516,20 +557,24 @@ export function App() {
                 <>
                   <span
                     className={`h-2 w-2 rounded-full ${
-                      syncStatus.state === 'synced'
-                        ? 'bg-emerald-500'
-                        : syncStatus.state === 'error'
-                          ? 'bg-red-500'
-                          : 'animate-pulse bg-amber-400'
+                      syncStatus.state === 'error'
+                        ? 'bg-red-500'
+                        : pendingWrites > 0
+                          ? 'animate-pulse bg-amber-400'
+                          : syncStatus.state === 'synced'
+                            ? 'bg-emerald-500'
+                            : 'animate-pulse bg-amber-400'
                     }`}
                   />
                   <Cloud className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">
-                    {syncStatus.state === 'synced'
-                      ? '云端同步'
-                      : syncStatus.state === 'error'
-                        ? '规则待发布'
-                        : '连接中'}
+                    {syncStatus.state === 'error'
+                      ? '规则待发布'
+                      : pendingWrites > 0
+                        ? '同步中'
+                        : syncStatus.state === 'synced'
+                          ? '云端同步'
+                          : '连接中'}
                   </span>
                 </>
               ) : (
