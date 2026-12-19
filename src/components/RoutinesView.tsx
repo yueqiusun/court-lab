@@ -1,16 +1,18 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import {
   BookOpen,
   ClipboardList,
   ExternalLink,
+  Link2,
   Pencil,
   Plus,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
-import type { Drill, Routine } from '../types';
+import { TAG_LABELS, type Drill, type Routine } from '../types';
 import { getDrillThumbnail } from '../lib/drillThumbnails';
-import { getVideoPlatformLabel } from '../lib/parsers';
+import { createId, getVideoPlatformLabel } from '../lib/parsers';
 import { DrillDetailPanel } from './DrillDetailPanel';
 
 interface RoutinesViewProps {
@@ -21,6 +23,7 @@ interface RoutinesViewProps {
   onSyncMissingRoutines?: () => void;
   onCreateRoutine: () => void;
   onEditRoutine: (routine: Routine) => void;
+  onUpdateRoutine: (routine: Routine, customToast?: string) => Promise<void> | void;
   onDeleteRoutine: (routine: Routine) => void;
   onToggleDrillFocus: (drill: Drill) => void;
   onAddDrillToRoutine: (drill: Drill) => void;
@@ -57,6 +60,7 @@ export function RoutinesView({
   onSyncMissingRoutines,
   onCreateRoutine,
   onEditRoutine,
+  onUpdateRoutine,
   onDeleteRoutine,
   onToggleDrillFocus,
   onAddDrillToRoutine,
@@ -66,6 +70,14 @@ export function RoutinesView({
     routines[0]?.id ?? null
   );
   const [peekDrillId, setPeekDrillId] = useState<string | null>(null);
+
+  // Quick Add Item modal state
+  const [addItemOpen, setAddItemOpen] = useState(false);
+  const [selectedDrillId, setSelectedDrillId] = useState('');
+  const [newSection, setNewSection] = useState('');
+  const [newTitle, setNewTitle] = useState('');
+  const [newCue, setNewCue] = useState('');
+  const [savingItem, setSavingItem] = useState(false);
 
   const drillMap = useMemo(() => {
     const map = new Map<string, Drill>();
@@ -93,6 +105,69 @@ export function RoutinesView({
     return groups;
   }, [activeRoutine]);
 
+  const existingSectionNames = useMemo(
+    () => groupedSections.map((g) => g.section),
+    [groupedSections]
+  );
+
+  const openQuickAddModal = () => {
+    setSelectedDrillId('');
+    setNewSection(existingSectionNames[0] || '专项训练');
+    setNewTitle('');
+    setNewCue('');
+    setAddItemOpen(true);
+  };
+
+  const handlePickDrill = (drillId: string) => {
+    setSelectedDrillId(drillId);
+    const d = drillMap.get(drillId);
+    if (d) {
+      setNewTitle(d.title);
+      if (d.tags[0]) {
+        setNewSection(TAG_LABELS[d.tags[0]]);
+      }
+    }
+  };
+
+  const handleQuickAddItem = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!activeRoutine || !newTitle.trim()) return;
+    setSavingItem(true);
+    try {
+      const now = new Date().toISOString();
+      const updated: Routine = {
+        ...activeRoutine,
+        items: [
+          ...activeRoutine.items,
+          {
+            id: createId('ri'),
+            section: newSection.trim() || '专项训练',
+            title: newTitle.trim(),
+            cue: newCue.trim(),
+            drillId: selectedDrillId,
+            done: false,
+          },
+        ],
+        updatedAt: now,
+      };
+      await onUpdateRoutine(updated, `已添加「${newTitle.trim()}」到课表`);
+      setAddItemOpen(false);
+    } finally {
+      setSavingItem(false);
+    }
+  };
+
+  const handleDeleteItem = async (itemId: string, itemTitle: string) => {
+    if (!activeRoutine) return;
+    const now = new Date().toISOString();
+    const updated: Routine = {
+      ...activeRoutine,
+      items: activeRoutine.items.filter((it) => it.id !== itemId),
+      updatedAt: now,
+    };
+    await onUpdateRoutine(updated, `已从课表移除「${itemTitle}」`);
+  };
+
   const peekDrill = peekDrillId ? drillMap.get(peekDrillId) ?? null : null;
 
   return (
@@ -119,7 +194,7 @@ export function RoutinesView({
       )}
 
       <div className="lg:grid lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:items-start lg:gap-6">
-        {/* Left Column: Clean Routine Selector (No checkboxes, no progress bars) */}
+        {/* Left Column: Clean Routine Selector */}
         <div className="court-scroll space-y-3 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-bold uppercase tracking-wider text-[#5E5D59]">
@@ -185,11 +260,11 @@ export function RoutinesView({
           )}
         </div>
 
-        {/* Right Column: Clean Grouped Training Menu (No checkboxes / No progress) */}
+        {/* Right Column: Clean Grouped Training Menu */}
         {activeRoutine && (
           <div className="mt-5 lg:mt-0">
             <div className="overflow-hidden rounded-2xl border border-[#E5E2D9] bg-white">
-              {/* Header */}
+              {/* Header with prominent "+ 添加项目" button */}
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E5E2D9] px-5 py-5 sm:px-6">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
@@ -206,11 +281,19 @@ export function RoutinesView({
                     </p>
                   )}
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={openQuickAddModal}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#C86D2D] px-3 text-xs font-semibold text-white transition hover:bg-[#A9571F]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>添加项目</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => onEditRoutine(activeRoutine)}
-                    aria-label="编辑课表"
+                    aria-label="编排课表"
                     className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E5E2D9] bg-white px-3 text-xs font-semibold text-[#5E5D59] hover:border-[#141413]/30 hover:text-[#141413]"
                   >
                     <Pencil className="h-3.5 w-3.5" />
@@ -227,11 +310,11 @@ export function RoutinesView({
                 </div>
               </div>
 
-              {/* Grouped Items */}
+              {/* Grouped Items with per-item Delete button */}
               <div className="divide-y divide-[#EFECE5] px-5 py-3 sm:px-6">
                 {groupedSections.length === 0 ? (
                   <div className="py-10 text-center text-sm text-[#8C8A83]">
-                    课表里还没有项目，点击右上角「编排」添加，或从动作库直接「加入课表」。
+                    课表里还没有项目，点击右上角「添加项目」或从动作库直接加入。
                   </div>
                 ) : (
                   groupedSections.map((group) => (
@@ -284,16 +367,29 @@ export function RoutinesView({
                                 )}
                               </div>
 
-                              {linkedDrill && (
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                {linkedDrill && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPeekDrillId(linkedDrill.id)}
+                                    className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#F6F5F1] px-2.5 text-xs font-semibold text-[#141413] transition hover:bg-[#F7EAE0] hover:text-[#A9571F]"
+                                  >
+                                    <BookOpen className="h-3.5 w-3.5 text-[#C86D2D]" />
+                                    <span className="hidden sm:inline">看要点</span>
+                                  </button>
+                                )}
                                 <button
                                   type="button"
-                                  onClick={() => setPeekDrillId(linkedDrill.id)}
-                                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#F6F5F1] px-2.5 py-1.5 text-xs font-semibold text-[#141413] transition hover:bg-[#F7EAE0] hover:text-[#A9571F]"
+                                  onClick={() =>
+                                    handleDeleteItem(item.id, item.title)
+                                  }
+                                  aria-label={`删除「${item.title}」`}
+                                  title="删除此项目"
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-[#8C8A83] transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
                                 >
-                                  <BookOpen className="h-3.5 w-3.5 text-[#C86D2D]" />
-                                  <span>看要点</span>
+                                  <Trash2 className="h-3.5 w-3.5" />
                                 </button>
-                              )}
+                              </div>
                             </div>
                           );
                         })}
@@ -306,6 +402,122 @@ export function RoutinesView({
           </div>
         )}
       </div>
+
+      {/* Quick Add Item to Active Routine Modal */}
+      {addItemOpen && activeRoutine && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#141413]/45 backdrop-blur-[2px] sm:items-center sm:p-4"
+          onClick={() => setAddItemOpen(false)}
+        >
+          <div
+            className="w-full max-w-md overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#E5E2D9] px-5 py-4">
+              <h3 className="text-sm font-bold text-[#141413]">
+                添加到「{activeRoutine.title}」
+              </h3>
+              <button
+                type="button"
+                onClick={() => setAddItemOpen(false)}
+                aria-label="关闭"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-[#5E5D59] hover:bg-[#EFECE5]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleQuickAddItem} className="space-y-4 p-5 safe-pb">
+              <div className="space-y-1.5">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-[#5E5D59]">
+                  <Link2 className="h-3.5 w-3.5 text-[#C86D2D]" />
+                  关联动作库（可选，也可直接手填自定义项目）
+                </label>
+                <select
+                  value={selectedDrillId}
+                  onChange={(e) => handlePickDrill(e.target.value)}
+                  className="w-full rounded-xl border border-[#E5E2D9] bg-white px-3 py-2 text-xs text-[#141413] outline-none focus:border-[#C86D2D]"
+                >
+                  <option value="">不关联动作库（纯自定义）</option>
+                  {drills.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.isFocus ? '★ ' : ''}
+                      {d.title}
+                      {d.tags.length > 0 ? ` · ${d.tags.join('/')}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[120px_1fr]">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-[#5E5D59]">板块</label>
+                  <input
+                    type="text"
+                    maxLength={60}
+                    list="routine-section-suggestions"
+                    value={newSection}
+                    onChange={(e) => setNewSection(e.target.value)}
+                    placeholder="如 投篮 / 篮下"
+                    className="w-full rounded-xl border border-[#E5E2D9] bg-white px-3 py-2 text-xs font-semibold text-[#141413] outline-none focus:border-[#C86D2D]"
+                  />
+                  <datalist id="routine-section-suggestions">
+                    {existingSectionNames.map((sec) => (
+                      <option key={sec} value={sec} />
+                    ))}
+                  </datalist>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-[#5E5D59]">
+                    项目名称 *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={140}
+                    value={newTitle}
+                    onChange={(e) => setNewTitle(e.target.value)}
+                    placeholder="例如：中距离急停跳投 / 篮下勾手"
+                    className="w-full rounded-xl border border-[#E5E2D9] bg-white px-3 py-2 text-xs font-semibold text-[#141413] outline-none focus:border-[#C86D2D]"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-[#5E5D59]">
+                  要点 / 组数提示（支持贴外链，可选）
+                </label>
+                <input
+                  type="text"
+                  maxLength={600}
+                  value={newCue}
+                  onChange={(e) => setNewCue(e.target.value)}
+                  placeholder="例如：左右各 10 次，注意护球手"
+                  className="w-full rounded-xl border border-[#E5E2D9] bg-white px-3 py-2 text-xs text-[#141413] outline-none focus:border-[#C86D2D]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setAddItemOpen(false)}
+                  className="rounded-xl border border-[#E5E2D9] px-4 py-2 text-xs font-semibold text-[#5E5D59]"
+                >
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingItem || !newTitle.trim()}
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#C86D2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A9571F] disabled:opacity-40"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {savingItem ? '添加中…' : '确认添加'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Linked Drill Peek Drawer with pinned top close X bar */}
       {peekDrill && (

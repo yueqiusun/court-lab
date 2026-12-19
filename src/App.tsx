@@ -261,7 +261,10 @@ export function App() {
   };
 
   // Unified Inbox Scratchpad save
-  const handleSaveScratchpadContent = async (nextContent: string) => {
+  const handleSaveScratchpadContent = async (
+    nextContent: string,
+    options?: { silent?: boolean }
+  ) => {
     const now = new Date().toISOString();
     const note: InboxNote = {
       id: SCRATCHPAD_ID,
@@ -280,13 +283,16 @@ export function App() {
         setInbox(next);
         saveLocalSnapshot({ inbox: next });
       }
-      showToast('随手记已保存');
+      if (!options?.silent) {
+        showToast('随手记已保存');
+      }
     } catch (err) {
       showToast(
         err instanceof Error
-          ? `保存失败：${err.message}（若刚更新规则，请确认已在 Firebase 控制台发布新版 firestore.rules）`
+          ? `保存失败：${err.message}`
           : '保存随手记失败'
       );
+      throw err;
     }
   };
 
@@ -601,6 +607,7 @@ export function App() {
               setEditingRoutine(r);
               setRoutineEditorOpen(true);
             }}
+            onUpdateRoutine={handleSaveRoutine}
             onDeleteRoutine={handleDeleteRoutine}
             onToggleDrillFocus={handleToggleDrillFocus}
             onAddDrillToRoutine={(drill) => setAddingDrillToRoutine(drill)}

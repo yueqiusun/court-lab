@@ -35,9 +35,9 @@ function renderHighlightedQuestion(text: string): ReactNode {
       return (
         <span
           key={idx}
-          className="mx-0.5 inline-flex items-center rounded bg-[#F7EAE0] px-1.5 py-0.5 font-mono text-[0.82em] font-semibold text-[#A9571F]"
+          className="mx-0.5 inline-flex items-center rounded bg-[#F7EAE0] px-1.5 py-0.5 font-mono text-[0.84em] font-semibold text-[#A9571F]"
         >
-          {part === '[]' || part === '【】' ? '___' : part}
+          {part}
         </span>
       );
     }
