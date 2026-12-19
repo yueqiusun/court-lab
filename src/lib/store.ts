@@ -201,7 +201,17 @@ export function subscribeCloudData(handlers: {
     (snap) => {
       const list = snap.docs
         .map((d) => sanitizeRoutine({ ...(d.data() as Routine), id: d.id }))
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+        .sort((a, b) => {
+          const rank = (r: Routine) =>
+            r.id === 'routine-solo-default' || r.title.includes('自己')
+              ? 0
+              : r.id === 'routine-xianyu'
+                ? 1
+                : 2;
+          const diff = rank(a) - rank(b);
+          if (diff !== 0) return diff;
+          return b.updatedAt.localeCompare(a.updatedAt);
+        });
       handlers.onRoutines(list);
     },
     (err) => handlers.onError(err)

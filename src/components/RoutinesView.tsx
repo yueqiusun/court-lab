@@ -66,9 +66,7 @@ export function RoutinesView({
   onAddDrillToRoutine,
   onEditDrill,
 }: RoutinesViewProps) {
-  const [selectedId, setSelectedId] = useState<string | null>(
-    routines[0]?.id ?? null
-  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [peekDrillId, setPeekDrillId] = useState<string | null>(null);
 
   // Quick Add Item modal state
@@ -90,7 +88,13 @@ export function RoutinesView({
       const found = routines.find((r) => r.id === selectedId);
       if (found) return found;
     }
-    return routines[0] ?? null;
+    return (
+      routines.find(
+        (r) => r.id === 'routine-solo-default' || r.title.includes('自己')
+      ) ??
+      routines[0] ??
+      null
+    );
   }, [routines, selectedId]);
 
   const groupedSections = useMemo(() => {

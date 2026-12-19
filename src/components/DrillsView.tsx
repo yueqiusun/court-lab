@@ -49,7 +49,7 @@ export function DrillsView({
     const counts: Record<string, number> = { ALL: 0, FOCUS: 0 };
     for (const t of DRILL_TAGS) counts[t] = 0;
     for (const d of drills) {
-      if (!d.tags.includes('recovery')) counts.ALL++;
+      if (!d.tags.includes('recovery') || d.isFocus) counts.ALL++;
       if (d.isFocus) counts.FOCUS++;
       for (const t of d.tags) {
         if (counts[t] !== undefined) counts[t]++;
@@ -64,7 +64,7 @@ export function DrillsView({
       .filter((d) => {
         if (focusOnly && !d.isFocus) return false;
         if (activeTag === 'ALL') {
-          if (d.tags.includes('recovery')) return false;
+          if (d.tags.includes('recovery') && !d.isFocus) return false;
         } else if (!d.tags.includes(activeTag)) {
           return false;
         }
