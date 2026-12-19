@@ -1,0 +1,25 @@
+{
+  "name": "Court Lab · 个人篮球训练库",
+  "short_name": "Court Lab",
+  "description": "个人篮球训练动作库、自测问答卡、自练课表与随手记",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F6F5F1",
+  "theme_color": "#F6F5F1",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon-192-v1.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512-v1.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
