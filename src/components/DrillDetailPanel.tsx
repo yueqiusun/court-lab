@@ -7,6 +7,7 @@ import {
   EyeOff,
   Film,
   Flame,
+  ListPlus,
   Pencil,
   Play,
   Trash2,
@@ -15,10 +16,12 @@ import {
 import type { Drill } from '../types';
 import { TAG_LABELS } from '../types';
 import { formatShortDate, getVideoPlatformLabel } from '../lib/parsers';
+import { getDrillThumbnail } from '../lib/drillThumbnails';
 
 interface DrillDetailPanelProps {
   drill: Drill;
   onToggleFocus: (drill: Drill) => void;
+  onAddToRoutine?: (drill: Drill) => void;
   onEdit?: (drill: Drill) => void;
   onDelete?: (drill: Drill) => void;
   onClose?: () => void;
@@ -134,6 +137,7 @@ function FormattedNotes({ notes }: { notes: string }) {
 export function DrillDetailPanel({
   drill,
   onToggleFocus,
+  onAddToRoutine,
   onEdit,
   onDelete,
   onClose,
@@ -141,6 +145,8 @@ export function DrillDetailPanel({
 }: DrillDetailPanelProps) {
   const [revealedIds, setRevealedIds] = useState<Set<string>>(() => new Set());
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+
+  const thumbUrl = getDrillThumbnail(drill);
 
   const allRevealed =
     drill.recallCards.length > 0 &&
@@ -165,88 +171,117 @@ export function DrillDetailPanel({
 
   return (
     <div className="flex flex-col">
-      {/* Header */}
+      {/* Header with visual illustration anchor */}
       <div
-        className={`flex items-start justify-between gap-3 border-b border-[#E5E2D9] ${
+        className={`border-b border-[#E5E2D9] ${
           compactHeader ? 'px-5 py-4' : 'px-6 py-5'
         }`}
       >
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {drill.isFocus && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#C86D2D] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-white">
-                <Flame className="h-3 w-3" />
-                FOCUS
-              </span>
-            )}
-            {drill.tags.map((tag) => (
-              <span
-                key={tag}
-                className="rounded-full bg-[#EFECE5] px-2.5 py-0.5 text-[11.5px] font-medium text-[#4A4945]"
-              >
-                {TAG_LABELS[tag]}
-              </span>
-            ))}
-            {drill.updatedAt && (
-              <span className="ml-1 font-mono text-[11px] text-[#8C8A83]">
-                更新 {formatShortDate(drill.updatedAt)}
-              </span>
-            )}
-          </div>
-          <h2 className="mt-2 text-[22px] font-bold leading-snug tracking-tight text-[#141413]">
-            {drill.title}
-          </h2>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex items-start gap-4">
           <button
             type="button"
-            onClick={() => onToggleFocus(drill)}
-            title={drill.isFocus ? '取消 FOCUS 重点' : '设为 FOCUS 重点'}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition ${
-              drill.isFocus
-                ? 'border-[#C86D2D]/30 bg-[#F7EAE0] text-[#A9571F]'
-                : 'border-[#E5E2D9] bg-white text-[#5E5D59] hover:border-[#141413]/30 hover:text-[#141413]'
-            }`}
+            onClick={() => setLightboxUrl(thumbUrl)}
+            title="点击查看大图"
+            className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-[#E5E2D9] bg-[#F6F5F1] transition hover:border-[#C86D2D]/50 sm:h-24 sm:w-24"
           >
-            <Flame className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">
-              {drill.isFocus ? '已聚焦' : '设重点'}
-            </span>
+            <img
+              src={thumbUrl}
+              alt={drill.title}
+              className="h-full w-full object-contain"
+            />
           </button>
 
-          {onEdit && (
-            <button
-              type="button"
-              onClick={() => onEdit(drill)}
-              aria-label="编辑动作"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E2D9] bg-white text-[#5E5D59] transition hover:border-[#141413]/30 hover:text-[#141413]"
-            >
-              <Pencil className="h-4 w-4" />
-            </button>
-          )}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {drill.isFocus && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#C86D2D] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-white">
+                    <Flame className="h-3 w-3" />
+                    FOCUS
+                  </span>
+                )}
+                {drill.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-full bg-[#EFECE5] px-2.5 py-0.5 text-[11.5px] font-medium text-[#4A4945]"
+                  >
+                    {TAG_LABELS[tag]}
+                  </span>
+                ))}
+                {drill.updatedAt && (
+                  <span className="ml-0.5 font-mono text-[11px] text-[#8C8A83]">
+                    {formatShortDate(drill.updatedAt)}
+                  </span>
+                )}
+              </div>
 
-          {onDelete && (
-            <button
-              type="button"
-              onClick={() => onDelete(drill)}
-              aria-label="删除动作"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E2D9] bg-white text-[#5E5D59] transition hover:border-red-300 hover:bg-red-50 hover:text-red-600"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          )}
+              {onClose && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="关闭详情"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E5E2D9] bg-white text-[#141413] transition hover:bg-[#EFECE5]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
 
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="关闭详情"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E2D9] bg-white text-[#141413] transition hover:bg-[#EFECE5]"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
+            <h2 className="mt-1.5 text-[20px] font-bold leading-snug tracking-tight text-[#141413] sm:text-[22px]">
+              {drill.title}
+            </h2>
+
+            {/* Action Toolbar */}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              {onAddToRoutine && (
+                <button
+                  type="button"
+                  onClick={() => onAddToRoutine(drill)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#141413] px-3 text-xs font-semibold text-white transition hover:bg-[#2C2C2A]"
+                >
+                  <ListPlus className="h-3.5 w-3.5 text-[#E8A26F]" />
+                  <span>加入课表</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => onToggleFocus(drill)}
+                title={drill.isFocus ? '取消 FOCUS 重点' : '设为 FOCUS 重点'}
+                className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition ${
+                  drill.isFocus
+                    ? 'border-[#C86D2D]/30 bg-[#F7EAE0] text-[#A9571F]'
+                    : 'border-[#E5E2D9] bg-white text-[#5E5D59] hover:border-[#141413]/30 hover:text-[#141413]'
+                }`}
+              >
+                <Flame className="h-3.5 w-3.5" />
+                <span>{drill.isFocus ? '已聚焦' : '设重点'}</span>
+              </button>
+
+              {onEdit && (
+                <button
+                  type="button"
+                  onClick={() => onEdit(drill)}
+                  aria-label="编辑动作"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E5E2D9] bg-white px-2.5 text-xs font-semibold text-[#5E5D59] transition hover:border-[#141413]/30 hover:text-[#141413]"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">编辑</span>
+                </button>
+              )}
+
+              {onDelete && (
+                <button
+                  type="button"
+                  onClick={() => onDelete(drill)}
+                  aria-label="删除动作"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E5E2D9] bg-white text-[#5E5D59] transition hover:border-red-300 hover:bg-red-50 hover:text-red-600"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -379,11 +414,11 @@ export function DrillDetailPanel({
           </section>
         )}
 
-        {/* Images */}
+        {/* User-uploaded Images */}
         {drill.images.length > 0 && (
           <section>
             <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#5E5D59]">
-              动作图解
+              自定义图解
             </h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {drill.images.map((img) => (
@@ -474,7 +509,7 @@ export function DrillDetailPanel({
           <img
             src={lightboxUrl}
             alt="放大图解"
-            className="max-h-[88dvh] max-w-[94vw] rounded-xl object-contain shadow-2xl"
+            className="max-h-[88dvh] max-w-[94vw] rounded-2xl bg-[#F6F5F1] object-contain shadow-2xl"
           />
         </div>
       )}

@@ -20,6 +20,7 @@ import type {
 } from './types';
 import { firebaseProjectId, isFirebaseConfigured } from './lib/firebase';
 import {
+  importNotionInboxToCloud,
   importNotionSeedToCloud,
   loadInitialLocalData,
   removeDrill,
@@ -31,12 +32,14 @@ import {
   upsertInboxNote,
   upsertRoutine,
 } from './lib/store';
+import { SEED_INBOX } from './data/seedData';
 import { createId, isValidDrillTag } from './lib/parsers';
 import { DrillsView } from './components/DrillsView';
 import { DrillEditorModal } from './components/DrillEditorModal';
 import { RoutinesView } from './components/RoutinesView';
 import { RoutineEditorModal } from './components/RoutineEditorModal';
 import { InboxView } from './components/InboxView';
+import { AddToRoutineModal } from './components/AddToRoutineModal';
 
 export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('drills');
@@ -59,9 +62,12 @@ export function App() {
 
   const [routineEditorOpen, setRoutineEditorOpen] = useState(false);
   const [editingRoutine, setEditingRoutine] = useState<Routine | null>(null);
+  const [addingDrillToRoutine, setAddingDrillToRoutine] =
+    useState<Drill | null>(null);
 
   const [dataSheetOpen, setDataSheetOpen] = useState(false);
   const [importingSeed, setImportingSeed] = useState(false);
+  const [importingInbox, setImportingInbox] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -115,6 +121,12 @@ export function App() {
     [inbox]
   );
 
+  const missingNotionInboxCount = useMemo(() => {
+    if (!isFirebaseConfigured) return 0;
+    const existing = new Set(inbox.map((n) => n.id));
+    return SEED_INBOX.filter((n) => !existing.has(n.id)).length;
+  }, [inbox]);
+
   // Drill CRUD
   const handleSaveDrill = async (drill: Drill) => {
     try {
@@ -131,7 +143,6 @@ export function App() {
       }
       setSelectedDrillId(clean.id);
 
-      // If promoted from Inbox, archive that inbox note
       if (promotingInboxNote) {
         const archivedNote: InboxNote = {
           ...promotingInboxNote,
@@ -191,7 +202,7 @@ export function App() {
           return next;
         });
       }
-      showToast(clean.isFocus ? '已加入 FOCUS 重点' : '已取消 FOCUS');
+      showToast(clean.isFocus ? '已加入 FOCUS 重点并置顶' : '已取消 FOCUS');
     } catch (err) {
       showToast(
         err instanceof Error ? `更新失败：${err.message}` : '更新失败'
@@ -200,7 +211,7 @@ export function App() {
   };
 
   // Routine CRUD
-  const handleSaveRoutine = async (routine: Routine) => {
+  const handleSaveRoutine = async (routine: Routine, customToast?: string) => {
     try {
       const clean = await upsertRoutine(routine);
       if (!isFirebaseConfigured) {
@@ -213,7 +224,13 @@ export function App() {
           return next;
         });
       }
-      showToast(editingRoutine ? '课表已保存' : `已创建课表「${clean.title}」`);
+      if (customToast) {
+        showToast(customToast);
+      } else {
+        showToast(
+          editingRoutine ? '课表已保存' : `已保存课表「${clean.title}」`
+        );
+      }
     } catch (err) {
       showToast(
         err instanceof Error ? `保存失败：${err.message}` : '保存课表失败'
@@ -302,10 +319,7 @@ export function App() {
   ) => {
     const now = new Date().toISOString();
     const updatedLinks = [...drill.videoLinks];
-    if (
-      note.videoUrl &&
-      !updatedLinks.some((v) => v.url === note.videoUrl)
-    ) {
+    if (note.videoUrl && !updatedLinks.some((v) => v.url === note.videoUrl)) {
       updatedLinks.push({
         id: createId('vid'),
         title: note.videoTitle || '随手记附带视频',
@@ -345,13 +359,18 @@ export function App() {
     try {
       const res = await importNotionSeedToCloud(
         new Set(drills.map((d) => d.id)),
-        new Set(routines.map((r) => r.id))
+        new Set(routines.map((r) => r.id)),
+        new Set(inbox.map((n) => n.id))
       );
-      if (res.addedDrills === 0 && res.addedRoutines === 0) {
+      if (
+        res.addedDrills === 0 &&
+        res.addedRoutines === 0 &&
+        res.addedInbox === 0
+      ) {
         showToast('Notion 初始数据已全部在云端，无需重复导入');
       } else {
         showToast(
-          `已导入 ${res.addedDrills} 个动作与 ${res.addedRoutines} 套课表到云端`
+          `已补齐导入 ${res.addedDrills} 动作 · ${res.addedRoutines} 课表 · ${res.addedInbox} 条随手记`
         );
       }
       setDataSheetOpen(false);
@@ -363,6 +382,27 @@ export function App() {
       );
     } finally {
       setImportingSeed(false);
+    }
+  };
+
+  const handleImportNotionInboxOnly = async () => {
+    if (!isFirebaseConfigured) return;
+    setImportingInbox(true);
+    try {
+      const added = await importNotionInboxToCloud(
+        new Set(inbox.map((n) => n.id))
+      );
+      if (added === 0) {
+        showToast('Notion「篮球训练」笔记已全部在随手记里');
+      } else {
+        showToast(`已导入 ${added} 条 Notion「篮球训练」笔记到随手记`);
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error ? `导入失败：${err.message}` : '导入随手记失败'
+      );
+    } finally {
+      setImportingInbox(false);
     }
   };
 
@@ -389,9 +429,10 @@ export function App() {
   const promotePrefill = useMemo(() => {
     if (!promotingInboxNote) return undefined;
     const firstLine = promotingInboxNote.content.split('\n')[0] || '';
+    const cleanFirst = firstLine.replace(/^[【#\s]+|[】\s]+$/g, '');
     const titleGuess =
       promotingInboxNote.videoTitle ||
-      (firstLine.length <= 24 ? firstLine : '');
+      (cleanFirst.length <= 24 ? cleanFirst : '');
     const tags: DrillTag[] = isValidDrillTag(promotingInboxNote.suggestedTag)
       ? [promotingInboxNote.suggestedTag]
       : [];
@@ -567,6 +608,7 @@ export function App() {
             }}
             onDeleteDrill={handleDeleteDrill}
             onToggleFocus={handleToggleDrillFocus}
+            onAddToRoutine={(drill) => setAddingDrillToRoutine(drill)}
             onImportSeed={
               isFirebaseConfigured ? handleImportSeedToCloud : undefined
             }
@@ -587,7 +629,7 @@ export function App() {
               setRoutineEditorOpen(true);
             }}
             onDeleteRoutine={handleDeleteRoutine}
-            onUpdateRoutine={handleSaveRoutine}
+            onUpdateRoutine={(r) => handleSaveRoutine(r)}
             onToggleDrillFocus={handleToggleDrillFocus}
             onEditDrill={(drill) => {
               setEditingDrill(drill);
@@ -601,6 +643,11 @@ export function App() {
           <InboxView
             notes={inbox}
             drills={drills}
+            missingNotionInboxCount={missingNotionInboxCount}
+            importingInbox={importingInbox}
+            onImportNotionInbox={
+              isFirebaseConfigured ? handleImportNotionInboxOnly : undefined
+            }
             onAddNote={handleAddInboxNote}
             onUpdateNote={handleUpdateInboxNote}
             onDeleteNote={handleDeleteInboxNote}
@@ -650,7 +697,7 @@ export function App() {
             <span className="relative">
               <Inbox className="h-5 w-5" />
               {activeInboxCount > 0 && (
-                <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C86D2D] px-1 font-mono text-[9.5px] font-bold text-white">
+                <span className="absolute -right-2.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C86D2D] px-1 font-mono text-[9.5px] font-bold text-white">
                   {activeInboxCount}
                 </span>
               )}
@@ -679,11 +726,26 @@ export function App() {
         <RoutineEditorModal
           initialRoutine={editingRoutine}
           drills={drills}
-          onSave={handleSaveRoutine}
+          onSave={(r) => handleSaveRoutine(r)}
           onClose={() => {
             setRoutineEditorOpen(false);
             setEditingRoutine(null);
           }}
+        />
+      )}
+
+      {/* Add Drill to Routine Modal */}
+      {addingDrillToRoutine && (
+        <AddToRoutineModal
+          drill={addingDrillToRoutine}
+          routines={routines}
+          onSaveRoutine={(r) =>
+            handleSaveRoutine(
+              r,
+              `已将「${addingDrillToRoutine.title}」加入课表「${r.title}」`
+            )
+          }
+          onClose={() => setAddingDrillToRoutine(null)}
         />
       )}
 
@@ -743,7 +805,7 @@ export function App() {
                     <Sparkles className="h-4 w-4" />
                     {importingSeed
                       ? '正在补齐导入…'
-                      : '补齐导入 Notion 初始数据（不覆盖已有修改）'}
+                      : '补齐导入 Notion 数据（动作 / 课表 / 67 条随手记）'}
                   </button>
                 )}
 

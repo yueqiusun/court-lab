@@ -8,7 +8,9 @@ import {
   Link2,
   Plus,
   RotateCcw,
+  Search,
   Send,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -29,6 +31,9 @@ import {
 interface InboxViewProps {
   notes: InboxNote[];
   drills: Drill[];
+  missingNotionInboxCount?: number;
+  importingInbox?: boolean;
+  onImportNotionInbox?: () => void;
   onAddNote: (note: InboxNote) => Promise<void> | void;
   onUpdateNote: (note: InboxNote) => Promise<void> | void;
   onDeleteNote: (note: InboxNote) => Promise<void> | void;
@@ -44,6 +49,9 @@ interface InboxViewProps {
 export function InboxView({
   notes,
   drills,
+  missingNotionInboxCount = 0,
+  importingInbox = false,
+  onImportNotionInbox,
   onAddNote,
   onUpdateNote,
   onDeleteNote,
@@ -53,10 +61,14 @@ export function InboxView({
   const [draft, setDraft] = useState('');
   const [suggestedTag, setSuggestedTag] = useState<DrillTag | ''>('');
   const [showArchived, setShowArchived] = useState(false);
+  const [tagFilter, setTagFilter] = useState<DrillTag | 'ALL'>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // Append-to-drill modal state
-  const [appendTargetNote, setAppendTargetNote] = useState<InboxNote | null>(null);
+  const [appendTargetNote, setAppendTargetNote] = useState<InboxNote | null>(
+    null
+  );
   const [selectedDrillId, setSelectedDrillId] = useState('');
   const [appendMode, setAppendMode] = useState<'notes' | 'recall'>('notes');
   const [recallQuestion, setRecallQuestion] = useState('');
@@ -72,7 +84,20 @@ export function InboxView({
     () => notes.filter((n) => n.archived),
     [notes]
   );
-  const visibleNotes = showArchived ? archivedNotes : activeNotes;
+
+  const visibleNotes = useMemo(() => {
+    const base = showArchived ? archivedNotes : activeNotes;
+    const q = searchQuery.trim().toLowerCase();
+    return base.filter((n) => {
+      if (tagFilter !== 'ALL' && n.suggestedTag !== tagFilter) return false;
+      if (!q) return true;
+      return (
+        n.content.toLowerCase().includes(q) ||
+        n.videoTitle.toLowerCase().includes(q) ||
+        n.suggestedTag.toLowerCase().includes(q)
+      );
+    });
+  }, [showArchived, activeNotes, archivedNotes, tagFilter, searchQuery]);
 
   const filteredDrills = useMemo(() => {
     const q = drillFilter.trim().toLowerCase();
@@ -92,10 +117,7 @@ export function InboxView({
     try {
       const parsed = parseShareText(trimmed);
       const now = new Date().toISOString();
-      const content =
-        parsed.remainingText ||
-        parsed.title ||
-        trimmed;
+      const content = parsed.remainingText || parsed.title || trimmed;
       const note: InboxNote = {
         id: createId('inbox'),
         content: content.slice(0, 4000),
@@ -120,9 +142,7 @@ export function InboxView({
     setRecallQuestion('');
     setDrillFilter('');
     const tagMatch = note.suggestedTag
-      ? drills.find((d) =>
-          d.tags.includes(note.suggestedTag as DrillTag)
-        )
+      ? drills.find((d) => d.tags.includes(note.suggestedTag as DrillTag))
       : undefined;
     setSelectedDrillId(tagMatch?.id ?? drills[0]?.id ?? '');
   };
@@ -212,37 +232,117 @@ export function InboxView({
         </div>
       </form>
 
-      {/* Filter Bar: Active vs Archived */}
-      <div className="mt-6 mb-3 flex items-center justify-between">
-        <div className="inline-flex rounded-xl bg-[#EFECE5] p-1">
+      {/* One-tap Notion 篮球训练 notes sync banner (shown when cloud inbox is missing seed notes) */}
+      {onImportNotionInbox && missingNotionInboxCount > 0 && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C86D2D]/30 bg-[#FBF4EE] px-4 py-3">
+          <div className="flex items-center gap-2.5 text-xs text-[#5E5D59]">
+            <Sparkles className="h-4 w-4 shrink-0 text-[#C86D2D]" />
+            <span>
+              Notion「篮球训练」页面还有{' '}
+              <strong className="font-mono text-[#141413]">
+                {missingNotionInboxCount}
+              </strong>{' '}
+              条历史随手笔记未导入云端
+            </span>
+          </div>
           <button
             type="button"
-            onClick={() => setShowArchived(false)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-              !showArchived
-                ? 'bg-white text-[#141413] shadow-2xs'
-                : 'text-[#5E5D59] hover:text-[#141413]'
-            }`}
+            onClick={onImportNotionInbox}
+            disabled={importingInbox}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#C86D2D] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#A9571F] disabled:opacity-50"
           >
-            待整理{' '}
-            <span className="ml-0.5 font-mono text-[11px]">
-              {activeNotes.length}
-            </span>
+            <Sparkles className="h-3.5 w-3.5" />
+            {importingInbox ? '正在导入…' : '一键导入随手记'}
           </button>
+        </div>
+      )}
+
+      {/* Filter Bar: Active vs Archived + Search + Tag filter */}
+      <div className="mt-5 mb-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="inline-flex rounded-xl bg-[#EFECE5] p-1">
+            <button
+              type="button"
+              onClick={() => setShowArchived(false)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                !showArchived
+                  ? 'bg-white text-[#141413] shadow-2xs'
+                  : 'text-[#5E5D59] hover:text-[#141413]'
+              }`}
+            >
+              待整理{' '}
+              <span className="ml-0.5 font-mono text-[11px]">
+                {activeNotes.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowArchived(true)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                showArchived
+                  ? 'bg-white text-[#141413] shadow-2xs'
+                  : 'text-[#5E5D59] hover:text-[#141413]'
+              }`}
+            >
+              已归档{' '}
+              <span className="ml-0.5 font-mono text-[11px]">
+                {archivedNotes.length}
+              </span>
+            </button>
+          </div>
+
+          <div className="relative min-w-[160px] flex-1 sm:max-w-[240px]">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8C8A83]" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="搜索随手记…"
+              className="h-9 w-full rounded-xl border border-[#E5E2D9] bg-white pl-8 pr-7 text-xs text-[#141413] outline-none placeholder:text-[#8C8A83] focus:border-[#C86D2D]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="清空搜索"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8C8A83]"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Tag filter pills for easy batch triage */}
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
           <button
             type="button"
-            onClick={() => setShowArchived(true)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-              showArchived
-                ? 'bg-white text-[#141413] shadow-2xs'
-                : 'text-[#5E5D59] hover:text-[#141413]'
+            onClick={() => setTagFilter('ALL')}
+            className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+              tagFilter === 'ALL'
+                ? 'bg-[#141413] text-white'
+                : 'bg-white text-[#5E5D59] ring-1 ring-[#E5E2D9] hover:text-[#141413]'
             }`}
           >
-            已归档{' '}
-            <span className="ml-0.5 font-mono text-[11px]">
-              {archivedNotes.length}
-            </span>
+            全部标签
           </button>
+          {DRILL_TAGS.map((tag) => {
+            const active = tagFilter === tag;
+            return (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => setTagFilter(active ? 'ALL' : tag)}
+                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                  active
+                    ? 'bg-[#141413] text-white'
+                    : 'bg-white text-[#5E5D59] ring-1 ring-[#E5E2D9] hover:text-[#141413]'
+                }`}
+              >
+                {TAG_LABELS[tag]}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -251,9 +351,11 @@ export function InboxView({
         <div className="rounded-2xl border border-dashed border-[#D6D2C7] bg-white/70 px-6 py-12 text-center">
           <Inbox className="mx-auto h-7 w-7 text-[#8C8A83]" />
           <p className="mt-2.5 text-sm text-[#5E5D59]">
-            {showArchived
-              ? '还没有已归档的随手记。'
-              : 'Inbox 清空了！下次打球有灵感直接丢在上面。'}
+            {searchQuery || tagFilter !== 'ALL'
+              ? '当前筛选条件下没有随手记。'
+              : showArchived
+                ? '还没有已归档的随手记。'
+                : 'Inbox 清空了！下次打球有灵感直接丢在上面。'}
           </p>
         </div>
       ) : (

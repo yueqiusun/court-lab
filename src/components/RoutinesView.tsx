@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { Drill, Routine } from '../types';
 import { formatShortDate } from '../lib/parsers';
+import { getDrillThumbnail } from '../lib/drillThumbnails';
 import { DrillDetailPanel } from './DrillDetailPanel';
 
 interface RoutinesViewProps {
@@ -320,6 +321,22 @@ export function RoutinesView({
                               >
                                 <Check className="h-3.5 w-3.5 stroke-[3]" />
                               </button>
+
+                              {linkedDrill && (
+                                <button
+                                  type="button"
+                                  onClick={() => setPeekDrillId(linkedDrill.id)}
+                                  title={`查看「${linkedDrill.title}」要点`}
+                                  className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-[#ECE9E1] bg-[#F6F5F1] transition hover:border-[#C86D2D]/50"
+                                >
+                                  <img
+                                    src={getDrillThumbnail(linkedDrill)}
+                                    alt={linkedDrill.title}
+                                    loading="lazy"
+                                    className="h-full w-full object-contain"
+                                  />
+                                </button>
+                              )}
 
                               <div
                                 onClick={() => toggleItem(item.id)}

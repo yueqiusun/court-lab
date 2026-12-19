@@ -187,7 +187,10 @@ export function subscribeCloudData(handlers: {
     (snap) => {
       const list = snap.docs
         .map((d) => sanitizeDrill({ ...(d.data() as Drill), id: d.id }))
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+        .sort((a, b) => {
+          if (a.isFocus !== b.isFocus) return a.isFocus ? -1 : 1;
+          return b.updatedAt.localeCompare(a.updatedAt);
+        });
       handlers.onDrills(list);
     },
     (err) => handlers.onError(err)
@@ -270,30 +273,71 @@ export async function removeInboxNote(id: string): Promise<void> {
   }
 }
 
-export async function importNotionSeedToCloud(existingDrillIds: Set<string>, existingRoutineIds: Set<string>): Promise<{ addedDrills: number; addedRoutines: number }> {
+async function writeChunked<T>(
+  items: T[],
+  chunkSize: number,
+  writer: (item: T) => Promise<void>
+): Promise<void> {
+  for (let i = 0; i < items.length; i += chunkSize) {
+    const slice = items.slice(i, i + chunkSize);
+    await Promise.all(slice.map(writer));
+  }
+}
+
+export async function importNotionInboxToCloud(
+  existingInboxIds: Set<string>
+): Promise<number> {
+  const db = getDb();
+  if (!db || !isFirebaseConfigured) return 0;
+
+  const missing = SEED_INBOX.map(sanitizeInboxNote).filter(
+    (n) => !existingInboxIds.has(n.id)
+  );
+  if (missing.length === 0) return 0;
+
+  await writeChunked(missing, 6, (note) =>
+    setDoc(doc(db, 'inbox', note.id), note)
+  );
+  return missing.length;
+}
+
+export async function importNotionSeedToCloud(
+  existingDrillIds: Set<string>,
+  existingRoutineIds: Set<string>,
+  existingInboxIds: Set<string> = new Set()
+): Promise<{
+  addedDrills: number;
+  addedRoutines: number;
+  addedInbox: number;
+}> {
   const db = getDb();
   if (!db || !isFirebaseConfigured) {
-    return { addedDrills: 0, addedRoutines: 0 };
+    return { addedDrills: 0, addedRoutines: 0, addedInbox: 0 };
   }
 
-  let addedDrills = 0;
-  let addedRoutines = 0;
+  const missingDrills = SEED_DRILLS.map(sanitizeDrill).filter(
+    (d) => !existingDrillIds.has(d.id)
+  );
+  const missingRoutines = SEED_ROUTINES.map(sanitizeRoutine).filter(
+    (r) => !existingRoutineIds.has(r.id)
+  );
+  const missingInbox = SEED_INBOX.map(sanitizeInboxNote).filter(
+    (n) => !existingInboxIds.has(n.id)
+  );
 
-  for (const raw of SEED_DRILLS) {
-    const clean = sanitizeDrill(raw);
-    if (!existingDrillIds.has(clean.id)) {
-      await setDoc(doc(db, 'drills', clean.id), clean);
-      addedDrills++;
-    }
-  }
+  await writeChunked(missingDrills, 6, (d) =>
+    setDoc(doc(db, 'drills', d.id), d)
+  );
+  await writeChunked(missingRoutines, 4, (r) =>
+    setDoc(doc(db, 'routines', r.id), r)
+  );
+  await writeChunked(missingInbox, 6, (n) =>
+    setDoc(doc(db, 'inbox', n.id), n)
+  );
 
-  for (const raw of SEED_ROUTINES) {
-    const clean = sanitizeRoutine(raw);
-    if (!existingRoutineIds.has(clean.id)) {
-      await setDoc(doc(db, 'routines', clean.id), clean);
-      addedRoutines++;
-    }
-  }
-
-  return { addedDrills, addedRoutines };
+  return {
+    addedDrills: missingDrills.length,
+    addedRoutines: missingRoutines.length,
+    addedInbox: missingInbox.length,
+  };
 }

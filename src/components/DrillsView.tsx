@@ -4,6 +4,7 @@ import {
   Film,
   Flame,
   HelpCircle,
+  ListPlus,
   Play,
   Plus,
   Search,
@@ -11,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { DRILL_TAGS, TAG_LABELS, type Drill, type DrillTag } from '../types';
+import { getDrillThumbnail } from '../lib/drillThumbnails';
 import { DrillDetailPanel } from './DrillDetailPanel';
 
 interface DrillsViewProps {
@@ -21,6 +23,7 @@ interface DrillsViewProps {
   onEditDrill: (drill: Drill) => void;
   onDeleteDrill: (drill: Drill) => void;
   onToggleFocus: (drill: Drill) => void;
+  onAddToRoutine: (drill: Drill) => void;
   onImportSeed?: () => void;
   importingSeed?: boolean;
 }
@@ -33,6 +36,7 @@ export function DrillsView({
   onEditDrill,
   onDeleteDrill,
   onToggleFocus,
+  onAddToRoutine,
   onImportSeed,
   importingSeed = false,
 }: DrillsViewProps) {
@@ -75,10 +79,20 @@ export function DrillsView({
         return false;
       })
       .sort((a, b) => {
+        // Always sort FOCUS drills strictly to the top
         if (a.isFocus !== b.isFocus) return a.isFocus ? -1 : 1;
         return b.updatedAt.localeCompare(a.updatedAt);
       });
   }, [drills, search, activeTag, focusOnly]);
+
+  const focusDrills = useMemo(
+    () => filtered.filter((d) => d.isFocus),
+    [filtered]
+  );
+  const regularDrills = useMemo(
+    () => filtered.filter((d) => !d.isFocus),
+    [filtered]
+  );
 
   const activeDrill = useMemo(() => {
     if (selectedDrillId) {
@@ -93,19 +107,128 @@ export function DrillsView({
     setMobileDetailOpen(true);
   };
 
+  const renderDrillCard = (drill: Drill) => {
+    const isSelected = activeDrill?.id === drill.id;
+    const thumbUrl = getDrillThumbnail(drill);
+    return (
+      <div
+        key={drill.id}
+        role="button"
+        tabIndex={0}
+        onClick={() => handleCardClick(drill)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleCardClick(drill);
+          }
+        }}
+        className={`group flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border p-2.5 text-left transition ${
+          isSelected
+            ? 'border-[#141413] bg-white shadow-xs'
+            : drill.isFocus
+              ? 'border-[#E5D3C3] bg-white hover:border-[#C86D2D]/60'
+              : 'border-[#E5E2D9] bg-white hover:border-[#C5C0B4]'
+        }`}
+      >
+        {/* Instant-scan square illustration thumbnail */}
+        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#ECE9E1] bg-[#F6F5F1] sm:h-[68px] sm:w-[68px]">
+          <img
+            src={thumbUrl}
+            alt={drill.title}
+            loading="lazy"
+            className="h-full w-full object-contain transition duration-300 group-hover:scale-105"
+          />
+          {drill.isFocus && (
+            <span
+              title="FOCUS 重点"
+              className="absolute left-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#C86D2D] text-white shadow-2xs"
+            >
+              <Flame className="h-2.5 w-2.5" />
+            </span>
+          )}
+        </div>
+
+        {/* Clean compact text metadata */}
+        <div className="min-w-0 flex-1 py-0.5">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="truncate text-[15px] font-bold leading-snug text-[#141413]">
+              {drill.title}
+            </h3>
+
+            {/* Quick Add-to-Routine button right on the card */}
+            <button
+              type="button"
+              title="加入训练课表"
+              aria-label={`将「${drill.title}」加入训练课表`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onAddToRoutine(drill);
+              }}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-transparent text-[#8C8A83] transition hover:border-[#E5E2D9] hover:bg-[#F7EAE0] hover:text-[#A9571F]"
+            >
+              <ListPlus className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5">
+            <div className="flex flex-wrap items-center gap-1">
+              {drill.tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-md bg-[#F6F5F1] px-2 py-0.5 text-[11px] font-medium text-[#5E5D59]"
+                >
+                  {TAG_LABELS[tag]}
+                </span>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2 font-mono text-[11px] text-[#8C8A83]">
+              {drill.recallCards.length > 0 && (
+                <span
+                  className="inline-flex items-center gap-0.5 text-[#5E5D59]"
+                  title="自测问答卡"
+                >
+                  <HelpCircle className="h-3 w-3 text-[#C86D2D]" />
+                  {drill.recallCards.length}
+                </span>
+              )}
+              {drill.videoLinks.length > 0 && (
+                <span
+                  className="inline-flex items-center gap-0.5 text-[#5E5D59]"
+                  title="外链视频"
+                >
+                  <Play className="h-3 w-3 text-[#141413]" />
+                  {drill.videoLinks.length}
+                </span>
+              )}
+              {drill.hasNotionMedia && (
+                <span title="原 Notion 含本地视频/附件">
+                  <Film className="h-3 w-3 text-[#8C8A83]" />
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const showSectionHeaders =
+    !focusOnly && focusDrills.length > 0 && regularDrills.length > 0;
+
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-24 pt-4 sm:px-6 md:pb-10">
       {/* Sticky Filter & Category Bar */}
       <div className="sticky top-[57px] z-20 -mx-4 mb-5 border-b border-[#E5E2D9] bg-[#F6F5F1]/95 px-4 pb-3 pt-2 backdrop-blur-md sm:-mx-6 sm:px-6">
         <div className="flex flex-wrap items-center gap-2">
           {/* Search Input */}
-          <div className="relative min-w-[180px] flex-1">
+          <div className="relative min-w-[160px] flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8C8A83]" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="搜索动作、自测题或关键词…"
+              placeholder="搜索动作、自测题…"
               className="h-10 w-full rounded-xl border border-[#E5E2D9] bg-white pl-9 pr-8 text-sm text-[#141413] outline-none placeholder:text-[#8C8A83] focus:border-[#C86D2D]"
             />
             {search && (
@@ -124,7 +247,7 @@ export function DrillsView({
           <button
             type="button"
             onClick={() => setFocusOnly((v) => !v)}
-            className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold tracking-wide transition ${
+            className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold tracking-wide transition ${
               focusOnly
                 ? 'border-[#C86D2D] bg-[#C86D2D] text-white shadow-xs'
                 : 'border-[#E5E2D9] bg-white text-[#141413] hover:border-[#C86D2D]/50'
@@ -203,7 +326,7 @@ export function DrillsView({
             云端动作库还是空的
           </h2>
           <p className="mt-1.5 text-sm leading-relaxed text-[#5E5D59]">
-            一键导入你从 Notion「Basketball Training」整理好的 29 个动作、57 张自测问答卡和「自己训练」课表，或手动新建第一条动作。
+            一键导入你从 Notion 整理好的 29 个动作、57 张自测问答卡、「自己训练」课表和 67 条「篮球训练」随手记。
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             {onImportSeed && (
@@ -229,81 +352,39 @@ export function DrillsView({
         </div>
       ) : (
         /* Desktop Dual-Column Independent Scroll / Mobile Single Column */
-        <div className="lg:grid lg:grid-cols-[minmax(0,390px)_minmax(0,1fr)] lg:items-start lg:gap-6">
-          {/* Left Column: Compact Cards List */}
+        <div className="lg:grid lg:grid-cols-[minmax(0,410px)_minmax(0,1fr)] lg:items-start lg:gap-6">
+          {/* Left Column: Compact Cards List with FOCUS pinned at top */}
           <div className="court-scroll space-y-2.5 lg:sticky lg:top-[164px] lg:max-h-[calc(100dvh-11.25rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
             {filtered.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-[#D6D2C7] bg-white/70 px-5 py-10 text-center text-sm text-[#5E5D59]">
                 没有匹配当前筛选条件的动作。
               </div>
+            ) : showSectionHeaders ? (
+              <>
+                <div className="flex items-center gap-1.5 px-1 pt-0.5 text-[11px] font-bold uppercase tracking-wider text-[#C86D2D]">
+                  <Flame className="h-3.5 w-3.5" />
+                  <span>FOCUS 当前重点</span>
+                  <span className="font-mono text-[11px] opacity-80">
+                    ({focusDrills.length})
+                  </span>
+                </div>
+                <div className="space-y-2.5">
+                  {focusDrills.map(renderDrillCard)}
+                </div>
+
+                <div className="flex items-center gap-2 px-1 pt-3 text-[11px] font-bold uppercase tracking-wider text-[#8C8A83]">
+                  <span>其他动作</span>
+                  <span className="font-mono text-[11px]">
+                    ({regularDrills.length})
+                  </span>
+                  <span className="h-px flex-1 bg-[#E5E2D9]" />
+                </div>
+                <div className="space-y-2.5">
+                  {regularDrills.map(renderDrillCard)}
+                </div>
+              </>
             ) : (
-              filtered.map((drill) => {
-                const isSelected = activeDrill?.id === drill.id;
-                return (
-                  <button
-                    key={drill.id}
-                    type="button"
-                    onClick={() => handleCardClick(drill)}
-                    className={`group w-full rounded-2xl border px-4 py-3.5 text-left transition ${
-                      isSelected
-                        ? 'border-[#141413] bg-white shadow-xs'
-                        : 'border-[#E5E2D9] bg-white hover:border-[#C5C0B4]'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2.5">
-                      <h3 className="text-[15px] font-bold leading-snug text-[#141413]">
-                        {drill.title}
-                      </h3>
-                      {drill.isFocus && (
-                        <span className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#F7EAE0] px-2 py-0.5 text-[10.5px] font-bold tracking-wide text-[#A9571F]">
-                          <Flame className="h-3 w-3" />
-                          FOCUS
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Clean tags + compact metadata row — NO wall of text */}
-                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {drill.tags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="rounded-md bg-[#F6F5F1] px-2 py-0.5 text-[11px] font-medium text-[#5E5D59]"
-                          >
-                            {TAG_LABELS[tag]}
-                          </span>
-                        ))}
-                      </div>
-
-                      <div className="flex items-center gap-2.5 font-mono text-[11px] text-[#8C8A83]">
-                        {drill.recallCards.length > 0 && (
-                          <span
-                            className="inline-flex items-center gap-1 text-[#5E5D59]"
-                            title="自测问答卡"
-                          >
-                            <HelpCircle className="h-3 w-3 text-[#C86D2D]" />
-                            {drill.recallCards.length}
-                          </span>
-                        )}
-                        {drill.videoLinks.length > 0 && (
-                          <span
-                            className="inline-flex items-center gap-1 text-[#5E5D59]"
-                            title="外链视频"
-                          >
-                            <Play className="h-3 w-3 text-[#141413]" />
-                            {drill.videoLinks.length}
-                          </span>
-                        )}
-                        {drill.hasNotionMedia && (
-                          <span title="原 Notion 含本地视频/附件">
-                            <Film className="h-3 w-3 text-[#8C8A83]" />
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })
+              filtered.map(renderDrillCard)
             )}
           </div>
 
@@ -315,13 +396,16 @@ export function DrillsView({
                   key={activeDrill.id}
                   drill={activeDrill}
                   onToggleFocus={onToggleFocus}
+                  onAddToRoutine={onAddToRoutine}
                   onEdit={onEditDrill}
                   onDelete={onDeleteDrill}
                 />
               ) : (
                 <div className="flex flex-col items-center justify-center px-8 py-20 text-center text-[#8C8A83]">
                   <BookOpen className="h-8 w-8 opacity-40" />
-                  <p className="mt-3 text-sm">从左侧选择一个动作查看完整笔记与自测卡</p>
+                  <p className="mt-3 text-sm">
+                    从左侧选择一个动作查看完整笔记与自测卡
+                  </p>
                 </div>
               )}
             </div>
@@ -338,6 +422,10 @@ export function DrillsView({
               drill={activeDrill}
               compactHeader
               onToggleFocus={onToggleFocus}
+              onAddToRoutine={(d) => {
+                setMobileDetailOpen(false);
+                onAddToRoutine(d);
+              }}
               onEdit={(d) => {
                 setMobileDetailOpen(false);
                 onEditDrill(d);
