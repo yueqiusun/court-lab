@@ -336,12 +336,14 @@ export function InboxView({
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const lastSerializedRef = useRef<string>(remoteContent);
+  const isDirtyRef = useRef<boolean>(false);
   const debounceTimerRef = useRef<number | null>(null);
 
   // Sync incoming remote changes (e.g., from another device or initial cloud load)
   useEffect(() => {
     if (remoteContent !== lastSerializedRef.current) {
       lastSerializedRef.current = remoteContent;
+      isDirtyRef.current = false;
       setNodes(parseToEditableTree(remoteContent));
     }
   }, [remoteContent]);
@@ -352,6 +354,7 @@ export function InboxView({
         window.clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
       }
+      isDirtyRef.current = false;
       const trimmed = textToSave.trim() || '（随手记）';
       lastSerializedRef.current = trimmed;
       setSaveState('saving');
@@ -365,11 +368,18 @@ export function InboxView({
     [onSaveScratchpadContent]
   );
 
+  const flushIfDirty = useCallback(() => {
+    if (!isDirtyRef.current) return;
+    void flushSave(serializeTree(nodes));
+  }, [flushSave, nodes]);
+
   const commitTree = useCallback(
     (nextNodes: EditableNode[], immediate = false) => {
       setNodes(nextNodes);
       const serialized = serializeTree(nextNodes).trim() || '（随手记）';
+      if (serialized === lastSerializedRef.current) return;
       lastSerializedRef.current = serialized;
+      isDirtyRef.current = true;
       setSaveState('saving');
 
       if (debounceTimerRef.current) {
@@ -549,7 +559,7 @@ export function InboxView({
               onChange={(val) =>
                 commitTree(updateNodeText(nodes, node.id, val))
               }
-              onBlur={() => void flushSave(serializeTree(nodes))}
+              onBlur={flushIfDirty}
               placeholder="分类标题…"
               className="text-[15.5px] font-bold tracking-tight text-[#141413] placeholder:text-[#8C8A83]"
             />
@@ -625,7 +635,7 @@ export function InboxView({
                   onChange={(val) =>
                     commitTree(updateNodeText(nodes, node.id, val))
                   }
-                  onBlur={() => void flushSave(serializeTree(nodes))}
+                  onBlur={flushIfDirty}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault();
@@ -753,7 +763,7 @@ export function InboxView({
             onChange={(val) =>
               commitTree(updateNodeText(nodes, node.id, val))
             }
-            onBlur={() => void flushSave(serializeTree(nodes))}
+            onBlur={flushIfDirty}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
