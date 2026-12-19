@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp, Link2, Plus, Trash2, X } from 'lucide-react';
-import type { Drill, Routine, RoutineItem } from '../types';
+import { TAG_LABELS, type Drill, type Routine, type RoutineItem } from '../types';
 import { createId } from '../lib/parsers';
+import { useEscapeKey } from '../lib/useEscapeKey';
 
 interface RoutineEditorModalProps {
   initialRoutine?: Routine | null;
@@ -16,6 +17,7 @@ export function RoutineEditorModal({
   onSave,
   onClose,
 }: RoutineEditorModalProps) {
+  useEscapeKey(onClose);
   const isEditing = Boolean(initialRoutine);
   const [title, setTitle] = useState(initialRoutine?.title ?? '');
   const [description, setDescription] = useState(initialRoutine?.description ?? '');
@@ -34,7 +36,7 @@ export function RoutineEditorModal({
     if (drill) {
       setNewTitle(drill.title);
       if (drill.tags.length > 0) {
-        setNewSection(drill.tags[0]);
+        setNewSection(TAG_LABELS[drill.tags[0]]);
       }
     }
   };

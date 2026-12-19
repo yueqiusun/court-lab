@@ -11,6 +11,7 @@ import {
 } from '../types';
 import { createId, isValidHttpUrl, parseShareText } from '../lib/parsers';
 import { compressImageToDataUrl } from '../lib/imageCompression';
+import { useEscapeKey } from '../lib/useEscapeKey';
 
 interface DrillEditorModalProps {
   initialDrill?: Drill | null;
@@ -30,6 +31,7 @@ export function DrillEditorModal({
   onSave,
   onClose,
 }: DrillEditorModalProps) {
+  useEscapeKey(onClose);
   const isEditing = Boolean(initialDrill);
 
   const [title, setTitle] = useState(initialDrill?.title ?? prefill?.title ?? '');

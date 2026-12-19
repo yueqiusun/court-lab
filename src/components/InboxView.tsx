@@ -25,9 +25,11 @@ import {
 } from 'lucide-react';
 import type { Drill, InboxNote } from '../types';
 import { createId } from '../lib/parsers';
+import { useEscapeKey } from '../lib/useEscapeKey';
 
 interface InboxViewProps {
   scratchpad: InboxNote | null;
+  loading?: boolean;
   needsScratchpadMigration?: boolean;
   migratingScratchpad?: boolean;
   onMigrateScratchpad?: () => Promise<void> | void;
@@ -320,6 +322,7 @@ function AutoGrowInput({
 
 export function InboxView({
   scratchpad,
+  loading = false,
   needsScratchpadMigration = false,
   migratingScratchpad = false,
   onMigrateScratchpad,
@@ -338,6 +341,8 @@ export function InboxView({
   const lastSerializedRef = useRef<string>(remoteContent);
   const isDirtyRef = useRef<boolean>(false);
   const debounceTimerRef = useRef<number | null>(null);
+  const onSaveRef = useRef(onSaveScratchpadContent);
+  onSaveRef.current = onSaveScratchpadContent;
 
   // Sync incoming remote changes (e.g., from another device or initial cloud load)
   useEffect(() => {
@@ -402,6 +407,11 @@ export function InboxView({
     return () => {
       if (debounceTimerRef.current) {
         window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      if (isDirtyRef.current) {
+        isDirtyRef.current = false;
+        void onSaveRef.current(lastSerializedRef.current, { silent: true });
       }
     };
   }, []);
@@ -429,6 +439,8 @@ export function InboxView({
   const [recallQuestion, setRecallQuestion] = useState('');
   const [drillFilter, setDrillFilter] = useState('');
 
+  useEscapeKey(() => setTriageSnippet(null), Boolean(triageSnippet));
+
   const headings = useMemo(
     () =>
       nodes.filter(
@@ -436,6 +448,12 @@ export function InboxView({
           n.type === 'heading'
       ),
     [nodes]
+  );
+
+  const effectiveTargetHeadingId = useMemo(
+    () =>
+      headings.some((h) => h.id === targetHeadingId) ? targetHeadingId : 'TOP',
+    [headings, targetHeadingId]
   );
 
   const allToggleIds = useMemo(() => collectAllToggleIds(nodes), [nodes]);
@@ -458,6 +476,7 @@ export function InboxView({
 
   const handleQuickAdd = (e: FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     let newNode: EditableNode | null = null;
     if (composeMode === 'line') {
       const trimmed = quickLine.trim();
@@ -484,14 +503,18 @@ export function InboxView({
 
     if (!newNode) return;
     const nextNodes =
-      targetHeadingId === 'TOP'
+      effectiveTargetHeadingId === 'TOP'
         ? [newNode, ...nodes]
-        : insertAfterNode(nodes, targetHeadingId, newNode);
+        : insertAfterNode(nodes, effectiveTargetHeadingId, newNode);
     commitTree(nextNodes, true);
   };
 
   const handleToggleRawMode = () => {
     if (!rawMode) {
+      if (debounceTimerRef.current) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
       setRawDraft(serializeTree(nodes));
       setRawMode(true);
     } else {
@@ -519,9 +542,17 @@ export function InboxView({
     );
   }, [drills, drillFilter]);
 
+  const effectiveSelectedDrillId = useMemo(
+    () =>
+      filteredDrills.some((d) => d.id === selectedDrillId)
+        ? selectedDrillId
+        : (filteredDrills[0]?.id ?? ''),
+    [filteredDrills, selectedDrillId]
+  );
+
   const handleConfirmAppend = async () => {
-    if (!triageSnippet || !selectedDrillId) return;
-    const drill = drills.find((d) => d.id === selectedDrillId);
+    if (!triageSnippet || !effectiveSelectedDrillId) return;
+    const drill = drills.find((d) => d.id === effectiveSelectedDrillId);
     if (!drill) return;
     if (appendMode === 'recall' && !recallQuestion.trim()) return;
     await onAppendSnippetToDrill(
@@ -550,7 +581,7 @@ export function InboxView({
           <div
             key={node.id}
             id={`inbox-sec-${node.id}`}
-            className="group mt-5 mb-2 flex items-center gap-2 border-b border-[#ECE9E1] pb-1.5 first:mt-0 scroll-mt-24"
+            className="group mt-5 mb-2 flex items-center gap-2 border-b border-[#ECE9E1] pb-1.5 first:mt-0 scroll-mt-[calc(var(--header-h)_+_3.25rem)]"
           >
             <span className="h-2 w-2 shrink-0 rounded-full bg-[#C86D2D]" />
             <AutoGrowInput
@@ -798,6 +829,22 @@ export function InboxView({
     });
   };
 
+  if (loading) {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-5 sm:px-6 md:pb-12">
+        <div className="rounded-2xl border border-[#E5E2D9] bg-white px-6 py-14 text-center shadow-xs">
+          <div className="mx-auto h-7 w-7 animate-spin rounded-full border-2 border-[#E5E2D9] border-t-[#C86D2D]" />
+          <p className="mt-3 text-sm font-semibold text-[#141413]">
+            正在加载云端随手记…
+          </p>
+          <p className="mt-1 text-xs text-[#8C8A83]">
+            为防止离线空白覆盖云端笔记，连上云端后即可直接编辑
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-5 sm:px-6 md:pb-12">
       {/* One-time Cloud Migration Banner */}
@@ -857,7 +904,7 @@ export function InboxView({
             {headings.length > 0 && (
               <select
                 aria-label="插入位置"
-                value={targetHeadingId}
+                value={effectiveTargetHeadingId}
                 onChange={(e) => setTargetHeadingId(e.target.value)}
                 className="h-7 rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] px-2 text-[11.5px] font-medium text-[#5E5D59] outline-none focus:border-[#C86D2D]"
               >
@@ -922,7 +969,7 @@ export function InboxView({
 
       {/* Sticky Category Quick-Jump Pills */}
       {headings.length > 0 && !rawMode && (
-        <div className="no-scrollbar sticky top-[57px] z-20 -mx-4 mb-3 flex items-center gap-1.5 overflow-x-auto bg-[#F6F5F1]/95 px-4 py-2 backdrop-blur-md sm:-mx-6 sm:px-6">
+        <div className="no-scrollbar sticky top-[var(--header-h)] z-20 -mx-4 mb-3 flex items-center gap-1.5 overflow-x-auto bg-[#F6F5F1]/95 px-4 py-2 backdrop-blur-md sm:-mx-6 sm:px-6">
           {headings.map((h) => (
             <button
               key={h.id}
@@ -1105,7 +1152,7 @@ export function InboxView({
                   className="w-full rounded-lg border border-[#E5E2D9] px-3 py-1.5 text-xs outline-none focus:border-[#C86D2D]"
                 />
                 <select
-                  value={selectedDrillId}
+                  value={effectiveSelectedDrillId}
                   onChange={(e) => setSelectedDrillId(e.target.value)}
                   className="w-full rounded-xl border border-[#E5E2D9] bg-white px-3 py-2 text-sm text-[#141413] outline-none focus:border-[#C86D2D]"
                 >
@@ -1170,7 +1217,7 @@ export function InboxView({
                   type="button"
                   onClick={handleConfirmAppend}
                   disabled={
-                    !selectedDrillId ||
+                    !effectiveSelectedDrillId ||
                     (appendMode === 'recall' && !recallQuestion.trim())
                   }
                   className="inline-flex items-center gap-1 rounded-xl bg-[#C86D2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A9571F] disabled:opacity-40"

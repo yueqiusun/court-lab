@@ -173,10 +173,15 @@ export function saveLocalSnapshot(data: {
   if (data.inbox) writeLocal(LS_KEYS.inbox, data.inbox);
 }
 
+/**
+ * Realtime subscriptions. Each handler also receives `fromCache`:
+ * true means the data came only from the local IndexedDB cache (offline / still connecting),
+ * so callers must NOT treat an empty list as "the cloud is empty" (never auto-seed on cache data).
+ */
 export function subscribeCloudData(handlers: {
-  onDrills: (drills: Drill[]) => void;
-  onRoutines: (routines: Routine[]) => void;
-  onInbox: (inbox: InboxNote[]) => void;
+  onDrills: (drills: Drill[], fromCache: boolean) => void;
+  onRoutines: (routines: Routine[], fromCache: boolean) => void;
+  onInbox: (inbox: InboxNote[], fromCache: boolean) => void;
   onError: (err: Error) => void;
 }): (() => void) | null {
   const db = getDb();
@@ -184,6 +189,7 @@ export function subscribeCloudData(handlers: {
 
   const unsubDrills = onSnapshot(
     collection(db, 'drills'),
+    { includeMetadataChanges: true },
     (snap) => {
       const list = snap.docs
         .map((d) => sanitizeDrill({ ...(d.data() as Drill), id: d.id }))
@@ -191,13 +197,14 @@ export function subscribeCloudData(handlers: {
           if (a.isFocus !== b.isFocus) return a.isFocus ? -1 : 1;
           return b.updatedAt.localeCompare(a.updatedAt);
         });
-      handlers.onDrills(list);
+      handlers.onDrills(list, snap.metadata.fromCache);
     },
     (err) => handlers.onError(err)
   );
 
   const unsubRoutines = onSnapshot(
     collection(db, 'routines'),
+    { includeMetadataChanges: true },
     (snap) => {
       const list = snap.docs
         .map((d) => sanitizeRoutine({ ...(d.data() as Routine), id: d.id }))
@@ -212,18 +219,19 @@ export function subscribeCloudData(handlers: {
           if (diff !== 0) return diff;
           return b.updatedAt.localeCompare(a.updatedAt);
         });
-      handlers.onRoutines(list);
+      handlers.onRoutines(list, snap.metadata.fromCache);
     },
     (err) => handlers.onError(err)
   );
 
   const unsubInbox = onSnapshot(
     collection(db, 'inbox'),
+    { includeMetadataChanges: true },
     (snap) => {
       const list = snap.docs
         .map((d) => sanitizeInboxNote({ ...(d.data() as InboxNote), id: d.id }))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      handlers.onInbox(list);
+      handlers.onInbox(list, snap.metadata.fromCache);
     },
     (err) => handlers.onError(err)
   );

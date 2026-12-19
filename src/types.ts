@@ -89,5 +89,5 @@ export interface InboxNote {
 export type ActiveTab = 'drills' | 'routines' | 'inbox';
 
 export type SyncStatus =
-  | { mode: 'cloud'; state: 'connecting' | 'synced' | 'error'; message?: string }
+  | { mode: 'cloud'; state: 'connecting' | 'synced' | 'offline' | 'error'; message?: string }
   | { mode: 'local'; state: 'ready'; message?: string };

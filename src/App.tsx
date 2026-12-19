@@ -42,6 +42,7 @@ import { RoutinesView } from './components/RoutinesView';
 import { RoutineEditorModal } from './components/RoutineEditorModal';
 import { InboxView } from './components/InboxView';
 import { AddToRoutineModal } from './components/AddToRoutineModal';
+import { useEscapeKey } from './lib/useEscapeKey';
 
 export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('drills');
@@ -50,11 +51,50 @@ export function App() {
   const [inbox, setInbox] = useState<InboxNote[]>([]);
   const [selectedDrillId, setSelectedDrillId] = useState<string | null>(null);
 
-  const [syncStatus, setSyncStatus] = useState<SyncStatus>(
-    isFirebaseConfigured
-      ? { mode: 'cloud', state: 'connecting' }
-      : { mode: 'local', state: 'ready' }
-  );
+  // Per-collection cloud snapshot metadata:
+  //  - server: has received at least one server-confirmed snapshot (sticky)
+  //  - cache: the latest snapshot came only from the local cache (offline / reconnecting)
+  const [cloudMeta, setCloudMeta] = useState<
+    Record<'drills' | 'routines' | 'inbox', { server: boolean; cache: boolean } | null>
+  >({ drills: null, routines: null, inbox: null });
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  const markCloudMeta = (
+    key: 'drills' | 'routines' | 'inbox',
+    fromCache: boolean
+  ) => {
+    setCloudMeta((prev) => {
+      const old = prev[key];
+      const server = Boolean(old?.server) || !fromCache;
+      if (old && old.server === server && old.cache === fromCache) return prev;
+      return { ...prev, [key]: { server, cache: fromCache } };
+    });
+    if (!fromCache) setSyncError(null);
+  };
+
+  const serverLoaded = {
+    drills: Boolean(cloudMeta.drills?.server),
+    routines: Boolean(cloudMeta.routines?.server),
+    inbox: Boolean(cloudMeta.inbox?.server),
+  };
+  // Only when every collection has been confirmed by the server is it safe to treat
+  // "missing" docs as truly missing (seed import / migration / empty states).
+  const cloudReady =
+    !isFirebaseConfigured ||
+    (serverLoaded.drills && serverLoaded.routines && serverLoaded.inbox);
+
+  const syncStatus: SyncStatus = useMemo(() => {
+    if (!isFirebaseConfigured) return { mode: 'local', state: 'ready' };
+    if (syncError) return { mode: 'cloud', state: 'error', message: syncError };
+    const metas = [cloudMeta.drills, cloudMeta.routines, cloudMeta.inbox];
+    if (metas.some((m) => !m)) return { mode: 'cloud', state: 'connecting' };
+    if (metas.some((m) => m?.cache)) {
+      return metas.every((m) => m?.server)
+        ? { mode: 'cloud', state: 'offline' }
+        : { mode: 'cloud', state: 'connecting' };
+    }
+    return { mode: 'cloud', state: 'synced' };
+  }, [cloudMeta, syncError]);
 
   // Modals
   const [drillEditorOpen, setDrillEditorOpen] = useState(false);
@@ -76,6 +116,8 @@ export function App() {
   const [syncingRoutines, setSyncingRoutines] = useState(false);
   const [pendingWrites, setPendingWrites] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
+
+  useEscapeKey(() => setDataSheetOpen(false), dataSheetOpen);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -105,35 +147,32 @@ export function App() {
       setRoutines(initial.routines);
       setInbox(initial.inbox);
       setSelectedDrillId(initial.drills[0]?.id ?? null);
-      setSyncStatus({ mode: 'local', state: 'ready' });
       return;
     }
 
-    setSyncStatus({ mode: 'cloud', state: 'connecting' });
     const unsub = subscribeCloudData({
-      onDrills: (list) => {
+      onDrills: (list, fromCache) => {
         setDrills(list);
-        setSyncStatus({ mode: 'cloud', state: 'synced' });
+        markCloudMeta('drills', fromCache);
       },
-      onRoutines: (list) => {
+      onRoutines: (list, fromCache) => {
         setRoutines(list);
-        setSyncStatus({ mode: 'cloud', state: 'synced' });
+        markCloudMeta('routines', fromCache);
       },
-      onInbox: (list) => {
+      onInbox: (list, fromCache) => {
         setInbox(list);
-        setSyncStatus({ mode: 'cloud', state: 'synced' });
+        markCloudMeta('inbox', fromCache);
       },
       onError: (err) => {
-        setSyncStatus({
-          mode: 'cloud',
-          state: 'error',
-          message: err.message || 'Firestore 连接失败，请检查安全规则是否已发布',
-        });
+        setSyncError(
+          err.message || 'Firestore 连接失败，请检查安全规则是否已发布'
+        );
       },
     });
     return () => {
       unsub?.();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const scratchpad = useMemo(() => {
@@ -143,16 +182,16 @@ export function App() {
   }, [inbox]);
 
   const needsScratchpadMigration = useMemo(() => {
-    if (!isFirebaseConfigured) return false;
+    if (!isFirebaseConfigured || !serverLoaded.inbox) return false;
     const hasUnified = inbox.some((n) => n.id === SCRATCHPAD_ID);
     const hasLegacy = inbox.some((n) => n.id !== SCRATCHPAD_ID);
     return !hasUnified || hasLegacy;
-  }, [inbox]);
+  }, [inbox, serverLoaded.inbox]);
 
   const missingXianyuRoutine = useMemo(() => {
-    if (!isFirebaseConfigured) return false;
+    if (!isFirebaseConfigured || !serverLoaded.routines) return false;
     return !routines.some((r) => r.id === 'routine-xianyu');
-  }, [routines]);
+  }, [routines, serverLoaded.routines]);
 
   // Drill CRUD (instant optimistic UI + background cloud sync)
   const handleSaveDrill = (drill: Drill) => {
@@ -337,7 +376,16 @@ export function App() {
     );
   };
 
+  // Seed / migration writes compare against local state, so they are only safe once
+  // the server has confirmed what actually exists (never from an empty offline cache).
+  const ensureCloudReady = () => {
+    if (cloudReady) return true;
+    showToast('还没连上云端（离线或连接中），为避免覆盖云端数据，请联网后再试');
+    return false;
+  };
+
   const handleMigrateScratchpad = async () => {
+    if (!ensureCloudReady()) return;
     setMigratingScratchpad(true);
     try {
       const unified = await syncUnifiedInboxScratchpad(inbox);
@@ -358,6 +406,7 @@ export function App() {
   };
 
   const handleSyncMissingRoutines = async () => {
+    if (!ensureCloudReady()) return;
     setSyncingRoutines(true);
     try {
       const added = await syncMissingRoutinesToCloud(
@@ -422,6 +471,7 @@ export function App() {
 
   const handleImportSeedToCloud = async () => {
     if (!isFirebaseConfigured) return;
+    if (!ensureCloudReady()) return;
     setImportingSeed(true);
     try {
       const res = await importNotionSeedToCloud(
@@ -559,22 +609,30 @@ export function App() {
                     className={`h-2 w-2 rounded-full ${
                       syncStatus.state === 'error'
                         ? 'bg-red-500'
-                        : pendingWrites > 0
-                          ? 'animate-pulse bg-amber-400'
-                          : syncStatus.state === 'synced'
-                            ? 'bg-emerald-500'
-                            : 'animate-pulse bg-amber-400'
+                        : syncStatus.state === 'offline'
+                          ? 'bg-[#8C8A83]'
+                          : pendingWrites > 0
+                            ? 'animate-pulse bg-amber-400'
+                            : syncStatus.state === 'synced'
+                              ? 'bg-emerald-500'
+                              : 'animate-pulse bg-amber-400'
                     }`}
                   />
-                  <Cloud className="h-3.5 w-3.5" />
+                  {syncStatus.state === 'offline' ? (
+                    <CloudOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <Cloud className="h-3.5 w-3.5" />
+                  )}
                   <span className="hidden sm:inline">
                     {syncStatus.state === 'error'
-                      ? '规则待发布'
-                      : pendingWrites > 0
-                        ? '同步中'
-                        : syncStatus.state === 'synced'
-                          ? '云端同步'
-                          : '连接中'}
+                      ? '同步异常'
+                      : syncStatus.state === 'offline'
+                        ? '离线'
+                        : pendingWrites > 0
+                          ? '同步中'
+                          : syncStatus.state === 'synced'
+                            ? '云端同步'
+                            : '连接中'}
                   </span>
                 </>
               ) : (
@@ -632,6 +690,7 @@ export function App() {
               isFirebaseConfigured ? handleImportSeedToCloud : undefined
             }
             importingSeed={importingSeed}
+            loading={isFirebaseConfigured && !serverLoaded.drills}
           />
         )}
 
@@ -667,6 +726,7 @@ export function App() {
         {activeTab === 'inbox' && (
           <InboxView
             scratchpad={scratchpad}
+            loading={isFirebaseConfigured && !scratchpad && !serverLoaded.inbox}
             needsScratchpadMigration={needsScratchpadMigration}
             migratingScratchpad={migratingScratchpad}
             onMigrateScratchpad={
@@ -831,14 +891,25 @@ export function App() {
                 {isFirebaseConfigured && (
                   <button
                     type="button"
-                    onClick={handleImportSeedToCloud}
-                    disabled={importingSeed}
+                    onClick={() => {
+                      if (
+                        !window.confirm(
+                          '只会补回云端缺失的 Notion 初始动作 / 课表（包括你手动删掉的），不会改动已有内容。继续吗？'
+                        )
+                      ) {
+                        return;
+                      }
+                      void handleImportSeedToCloud();
+                    }}
+                    disabled={importingSeed || !cloudReady}
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C86D2D] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#A9571F] disabled:opacity-50"
                   >
                     <Sparkles className="h-4 w-4" />
                     {importingSeed
                       ? '正在同步…'
-                      : '补齐同步 Notion 数据（动作 / 双课表 / 单块随手记）'}
+                      : !cloudReady
+                        ? '连接云端后可补齐 Notion 数据'
+                        : '补齐同步 Notion 数据（动作 / 双课表 / 单块随手记）'}
                   </button>
                 )}
 

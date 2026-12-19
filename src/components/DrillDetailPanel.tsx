@@ -18,6 +18,7 @@ import type { Drill } from '../types';
 import { TAG_LABELS } from '../types';
 import { formatShortDate, getVideoPlatformLabel, isPdfUrl } from '../lib/parsers';
 import { getDrillThumbnail } from '../lib/drillThumbnails';
+import { useEscapeKey } from '../lib/useEscapeKey';
 
 interface DrillDetailPanelProps {
   drill: Drill;
@@ -146,6 +147,10 @@ export function DrillDetailPanel({
 }: DrillDetailPanelProps) {
   const [revealedIds, setRevealedIds] = useState<Set<string>>(() => new Set());
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+
+  useEscapeKey(() => setLightboxUrl(null), Boolean(lightboxUrl), {
+    capture: true,
+  });
 
   const thumbUrl = getDrillThumbnail(drill);
 

@@ -3,6 +3,7 @@ import { Check, ClipboardList, Plus, X } from 'lucide-react';
 import { TAG_LABELS, type Drill, type Routine } from '../types';
 import { createId } from '../lib/parsers';
 import { getDrillThumbnail } from '../lib/drillThumbnails';
+import { useEscapeKey } from '../lib/useEscapeKey';
 
 interface AddToRoutineModalProps {
   drill: Drill;
@@ -17,6 +18,7 @@ export function AddToRoutineModal({
   onSaveRoutine,
   onClose,
 }: AddToRoutineModalProps) {
+  useEscapeKey(onClose);
   const defaultSection = drill.tags[0] ? TAG_LABELS[drill.tags[0]] : '专项训练';
 
   const [mode, setMode] = useState<'existing' | 'new'>(

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { DRILL_TAGS, TAG_LABELS, type Drill, type DrillTag } from '../types';
 import { getDrillThumbnail } from '../lib/drillThumbnails';
+import { useEscapeKey } from '../lib/useEscapeKey';
 import { DrillDetailPanel } from './DrillDetailPanel';
 
 interface DrillsViewProps {
@@ -26,6 +27,8 @@ interface DrillsViewProps {
   onAddToRoutine: (drill: Drill) => void;
   onImportSeed?: () => void;
   importingSeed?: boolean;
+  /** True while the cloud has not yet confirmed the drills list (offline / connecting). */
+  loading?: boolean;
 }
 
 export function DrillsView({
@@ -39,11 +42,14 @@ export function DrillsView({
   onAddToRoutine,
   onImportSeed,
   importingSeed = false,
+  loading = false,
 }: DrillsViewProps) {
   const [search, setSearch] = useState('');
   const [activeTag, setActiveTag] = useState<DrillTag | 'ALL'>('ALL');
   const [focusOnly, setFocusOnly] = useState(false);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+
+  useEscapeKey(() => setMobileDetailOpen(false), mobileDetailOpen);
 
   const tagCounts = useMemo(() => {
     const counts: Record<string, number> = { ALL: 0, FOCUS: 0 };
@@ -224,7 +230,7 @@ export function DrillsView({
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-24 pt-4 sm:px-6 md:pb-10">
       {/* Sticky Filter & Category Bar */}
-      <div className="sticky top-[57px] z-20 -mx-4 mb-5 border-b border-[#E5E2D9] bg-[#F6F5F1]/95 px-4 pb-3 pt-2 backdrop-blur-md sm:-mx-6 sm:px-6">
+      <div className="sticky top-[var(--header-h)] z-20 -mx-4 mb-5 border-b border-[#E5E2D9] bg-[#F6F5F1]/95 px-4 pb-3 pt-2 backdrop-blur-md sm:-mx-6 sm:px-6">
         <div className="flex flex-wrap items-center gap-2">
           {/* Search Input */}
           <div className="relative min-w-[160px] flex-1">
@@ -321,8 +327,18 @@ export function DrillsView({
         </div>
       </div>
 
-      {/* Empty cloud state with one-tap Notion seed import */}
-      {drills.length === 0 ? (
+      {/* Loading or empty cloud state */}
+      {drills.length === 0 && loading ? (
+        <div className="mx-auto max-w-lg rounded-2xl border border-[#E5E2D9] bg-white px-6 py-12 text-center">
+          <div className="mx-auto h-7 w-7 animate-spin rounded-full border-2 border-[#E5E2D9] border-t-[#C86D2D]" />
+          <p className="mt-3 text-sm font-semibold text-[#141413]">
+            正在连接云端动作库…
+          </p>
+          <p className="mt-1 text-xs text-[#8C8A83]">
+            若当前离线或网络受限，连上网络后将自动加载
+          </p>
+        </div>
+      ) : drills.length === 0 ? (
         <div className="mx-auto max-w-lg rounded-2xl border border-[#E5E2D9] bg-white px-6 py-10 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F7EAE0] text-[#C86D2D]">
             <Sparkles className="h-6 w-6" />
@@ -359,7 +375,7 @@ export function DrillsView({
         /* Desktop Dual-Column Independent Scroll / Mobile Single Column */
         <div className="lg:grid lg:grid-cols-[minmax(0,410px)_minmax(0,1fr)] lg:items-start lg:gap-6">
           {/* Left Column: Compact Cards List with FOCUS pinned at top */}
-          <div className="court-scroll space-y-2.5 lg:sticky lg:top-[164px] lg:max-h-[calc(100dvh-11.25rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
+          <div className="court-scroll space-y-2.5 lg:sticky lg:top-[calc(var(--header-h)_+_7.25rem)] lg:max-h-[calc(100dvh_-_var(--header-h)_-_8.25rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
             {filtered.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-[#D6D2C7] bg-white/70 px-5 py-10 text-center text-sm text-[#5E5D59]">
                 没有匹配当前筛选条件的动作。
@@ -395,7 +411,7 @@ export function DrillsView({
 
           {/* Right Column: Desktop Detail Pane */}
           <div className="hidden lg:block">
-            <div className="court-scroll overflow-hidden rounded-2xl border border-[#E5E2D9] bg-white lg:sticky lg:top-[164px] lg:max-h-[calc(100dvh-11.25rem)] lg:overflow-y-auto lg:overscroll-contain">
+            <div className="court-scroll overflow-hidden rounded-2xl border border-[#E5E2D9] bg-white lg:sticky lg:top-[calc(var(--header-h)_+_7.25rem)] lg:max-h-[calc(100dvh_-_var(--header-h)_-_8.25rem)] lg:overflow-y-auto lg:overscroll-contain">
               {activeDrill ? (
                 <DrillDetailPanel
                   key={activeDrill.id}

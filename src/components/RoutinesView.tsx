@@ -12,7 +12,8 @@ import {
 } from 'lucide-react';
 import { TAG_LABELS, type Drill, type Routine } from '../types';
 import { getDrillThumbnail } from '../lib/drillThumbnails';
-import { createId, getVideoPlatformLabel } from '../lib/parsers';
+import { createId, getVideoPlatformLabel, isPdfUrl } from '../lib/parsers';
+import { useEscapeKey } from '../lib/useEscapeKey';
 import { DrillDetailPanel } from './DrillDetailPanel';
 
 interface RoutinesViewProps {
@@ -35,6 +36,9 @@ function renderCueWithLinks(cue: string): ReactNode {
   return parts.map((part, idx) => {
     if (/^https?:\/\/\S+$/.test(part)) {
       const cleanUrl = part.replace(/[.,;!?]+$/, '');
+      const label = isPdfUrl(cleanUrl)
+        ? 'PDF 文档'
+        : `${getVideoPlatformLabel(cleanUrl)} 视频`;
       return (
         <a
           key={idx}
@@ -43,7 +47,7 @@ function renderCueWithLinks(cue: string): ReactNode {
           rel="noopener noreferrer"
           className="ml-1 inline-flex items-center gap-1 rounded bg-[#F7EAE0] px-1.5 py-0.5 text-[11px] font-semibold text-[#A9571F] hover:bg-[#C86D2D] hover:text-white"
         >
-          <span>{getVideoPlatformLabel(cleanUrl)} 视频</span>
+          <span>{label}</span>
           <ExternalLink className="h-2.5 w-2.5" />
         </a>
       );
@@ -76,6 +80,9 @@ export function RoutinesView({
   const [newTitle, setNewTitle] = useState('');
   const [newCue, setNewCue] = useState('');
   const [savingItem, setSavingItem] = useState(false);
+
+  useEscapeKey(() => setAddItemOpen(false), addItemOpen);
+  useEscapeKey(() => setPeekDrillId(null), Boolean(peekDrillId));
 
   const drillMap = useMemo(() => {
     const map = new Map<string, Drill>();
@@ -199,7 +206,7 @@ export function RoutinesView({
 
       <div className="lg:grid lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:items-start lg:gap-6">
         {/* Left Column: Clean Routine Selector */}
-        <div className="court-scroll space-y-3 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
+        <div className="court-scroll space-y-3 lg:sticky lg:top-[calc(var(--header-h)_+_1rem)] lg:max-h-[calc(100dvh_-_var(--header-h)_-_2rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-bold uppercase tracking-wider text-[#5E5D59]">
               训练课表（{routines.length}）
