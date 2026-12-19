@@ -845,8 +845,8 @@ export const SEED_DRILLS: Drill[] = [
 export const SEED_ROUTINES: Routine[] = [
   {
     "id": "routine-solo-default",
-    "title": "自己训练 · 全套自练课表",
-    "description": "整理自 Notion「自己训练」：覆盖脚步、投篮、篮下、运球、防守、接球与手眼/Multi-task 协调。",
+    "title": "自己练",
+    "description": "单人自练菜单：覆盖脚步、投篮、篮下、运球、防守、接球与手眼 / Multi-task 协调。",
     "items": [
       {
         "id": "ri-1",
@@ -948,678 +948,124 @@ export const SEED_ROUTINES: Routine[] = [
     "lastTrainedAt": "",
     "createdAt": "2026-10-19T20:30:00.000Z",
     "updatedAt": "2026-12-18T00:00:00.000Z"
+  },
+  {
+    "id": "routine-xianyu",
+    "title": "和咸鱼练",
+    "description": "双人合练与对抗专项（整理自原随手记「下次和咸鱼练」）。",
+    "items": [
+      {
+        "id": "xy-1",
+        "section": "跑位与传球",
+        "title": "V 字跑位",
+        "cue": "往底线/空当跑出接球路线",
+        "drillId": "drill-4348995ea83a807aadcfd0c5c6dff170",
+        "done": false
+      },
+      {
+        "id": "xy-2",
+        "section": "跑位与传球",
+        "title": "跑动传球 & 快速传球",
+        "cue": "移动中出球果断、传到接球人舒服的位置",
+        "drillId": "drill-4338995ea83a80da9f86c95eb772360e",
+        "done": false
+      },
+      {
+        "id": "xy-3",
+        "section": "跑位与传球",
+        "title": "往篮筐下面跑接球",
+        "cue": "切入时保持接球准备与视线看持球人",
+        "drillId": "drill-3e98995ea83a801391ecf5b904790f56",
+        "done": false
+      },
+      {
+        "id": "xy-4",
+        "section": "跑位与传球",
+        "title": "挡拆继续练",
+        "cue": "到位后先看防守者位置再决定顺下或拆开",
+        "drillId": "drill-3e18995ea83a801a9e4ffe46c6081f26",
+        "done": false
+      },
+      {
+        "id": "xy-5",
+        "section": "上篮与对抗",
+        "title": "上篮之前对抗教学",
+        "cue": "观察区别：教练是把脚插进去再对抗的 · https://b23.tv/fpWDD8q",
+        "drillId": "drill-2d58995ea83a80b28123f4bb68b8e4eb",
+        "done": false
+      },
+      {
+        "id": "xy-6",
+        "section": "上篮与对抗",
+        "title": "顶着人上篮 & 篮下提速",
+        "cue": "护球手不要肘人；篮下顶一下不要看球，球运高一点可以快",
+        "drillId": "drill-3068995ea83a80428244d8729e07bc42",
+        "done": false
+      },
+      {
+        "id": "xy-7",
+        "section": "上篮与对抗",
+        "title": "推人知觉与对抗模拟",
+        "cue": "「你推了我」没有有效信息 → 1. 推人知觉  2. 推人模拟  3. 不推人模拟",
+        "drillId": "",
+        "done": false
+      },
+      {
+        "id": "xy-8",
+        "section": "上篮与对抗",
+        "title": "卡位深度确认",
+        "cue": "体感确认：卡位到底什么样算「陷进去」",
+        "drillId": "drill-2dd8995ea83a80da8debc068fa3a13b0",
+        "done": false
+      },
+      {
+        "id": "xy-9",
+        "section": "勾手与投篮",
+        "title": "勾手动作复核",
+        "cue": "看之前的录像检查勾手对不对；确认篮筐很近时勾手的使用场景",
+        "drillId": "drill-31f8995ea83a801c9a60cf2719e2603f",
+        "done": false
+      },
+      {
+        "id": "xy-10",
+        "section": "勾手与投篮",
+        "title": "脚尖跳投篮",
+        "cue": "注意脚尖发力与起跳节奏衔接",
+        "drillId": "drill-2df8995ea83a8096a6ebd4652dcfc5b1",
+        "done": false
+      },
+      {
+        "id": "xy-11",
+        "section": "勾手与投篮",
+        "title": "有效重心运球",
+        "cue": "没有移动重心的运球是无效的",
+        "drillId": "drill-2df8995ea83a800e8745e3a44e306898",
+        "done": false
+      },
+      {
+        "id": "xy-12",
+        "section": "站位与篮板",
+        "title": "侧边无球站位与篮板",
+        "cue": "在侧边几步拿不到球时，果断进去抢篮板",
+        "drillId": "drill-3318995ea83a80b3831bed5d95327781",
+        "done": false
+      }
+    ],
+    "lastTrainedAt": "",
+    "createdAt": "2026-12-18T12:00:00.000Z",
+    "updatedAt": "2026-12-18T12:00:00.000Z"
   }
 ];
 
 export const SEED_INBOX: InboxNote[] = [
   {
-    "id": "inbox-notion-001",
-    "content": "【下次和咸鱼练:】\nv字跑位\n【从0到1，上篮之前对抗教学！真实训练和真实案例！-哔哩哔哩】 https://b23.tv/fpWDD8q\n观察区别，教练是把脚插进去再对抗的\n看之前的录像\n勾手对不对\n跑动传球\n快速传球\n你推了我这句话对我没有任何信息，为什么\n1.推人知觉 2.推人模拟 3不推人模拟\n脚尖跳投篮\n还有就是在侧边几步不会拿到球，想要玩的话就是只能进去抢篮板\n开位到底什么样是陷进去\n勾手的使用场景，篮筐很近的时候要不要用\n顶着人上篮:护球手不要肘人\n篮下顶一下不要看球，球运高一点可以快\n没有移动重心的运球是无效的\n挡拆继续练:到位看防守者\n往篮筐下面跑接球",
-    "suggestedTag": "防守",
-    "videoUrl": "https://b23.tv/fpWDD8q",
-    "videoTitle": "从0到1，上篮之前对抗教学！真实训练和真实案例！-哔哩哔哩",
+    "id": "inbox-scratchpad",
+    "content": "> pump fake\n  幅度小，要快一点下再上\n> 看到咸鱼\n  不要拉拽\n队友突破？\n要球位置（如果一边是空的），可以低位要球\n> 篮下接到球\n  接之前看要传给谁\n  做一个转身的假动作\n  然后直接传\n> 正确防守\n  从脚步和身体防守\n  手不要出圆柱体\n  盖帽可以朝侧面走\n  盖帽不要冲到别人身上，手不要戳到别人脸上\n  > 别人在你前面\n    不要伸手\n  > 别人要投篮\n    不要手往前伸\n    不要冲到别人身上\n> 接球走步\n  正确:跳步\n  接到球先看，不要动脚\n> 往里突的时候\n  看队友在哪\n> 近的地方被传球手往[]放\n  下\n> 不要往[]的地方出3分（为了能转身顿一下）\n  人多\n> 防守对面冲过来\n  用下肢\n> 接球投篮\n  > 砸脖子（or胸）往下到[]\n    shooting pocket: 每次投篮的起始位置\n  好处：不容易被拨掉\n> 篮下接球 in general\n  不要球太沉，放高\n> 撤步\n  不要低头\n  不要重心太低\n> 跳投\n  最好最高点出手（有下落的感觉\n  运一步不要看球\n  重心不要太低\n> 你在里面？\n  如果自己人比较强，就出来\n> 篮下在里面卡住对面\n  头看队友，身体卡住\n  一只手接下来，两只手抓住\n  顶一下或者运一下\n  跳\n  > 篮下接到球\n    不要甩\n    有人屁股顶一下\n> 防的人投出去了？\n  继续防他\n> 你持球，对方离你很近，防止他掏你球\n  脚往后一步\n> 跑位\n  里面比外面好\n  跑没人的地方\n  注意防守者什么时候没看你\n  队友传球的时候往外一步\n> 勾手会忘的\n  两只手指抓住球，举高\n> 接球\n  > 球往后面飞？\n    侧身\n  > 球往旁边飞\n    横步过去\n  > 球没完全控制住\n    拍一下球\n> 卡位\n  身体也可以侧面贴住\n  观察哪个位置适合接球\n  可以贴住对方换一侧：先动右脚（小步），然后以右脚为轴转\n  身体站直\n  用肩和屁股不让对面动\n  重要：传出来的时候顶一下\nkun:\n> 卡位的问题\n  身体太向前，陷在别人身体里面\n  卡位没有贴住别人，要用背部顶一下别人\n> 杨坤重心高的时候\n  顶的动，否则顶不动\n> 咸鱼\n  身高体重差不多，顶不动，但他手短，可以用身体把他和球隔开\n勾手要举起来，不要太后\n中间卡住撞一下接球，接到再撞一下上篮\n远离防守者的手接球\nnba中间卡住跳起来勾手\n> 不要运球\n  出三分以后花更多的时间观察\n> 篮下卡住人\n  单手示意接球（上或者下），接到球的一瞬间双手持球\n防守:围棋黑棋白棋\n勾手alternative\n1.顶一下\n2.转身（尽量往侧面）\n3.投篮，单脚？\n练连贯\n篮下，不要\n护球（要感受到后面有人）\n顶开空间\n- 在3对3中，强制要求自己：**每次传球后必须移动**（空切、为队友掩护、拉开空间）。\n对面挡拆说下方向\nregister feedback during training\n抢篮板不要勉强\n在里面了，要卡住追上来的人接球\n动作要能杀住\n篮下的动作，炸球，顶一下，上篮要顺畅\n> 正确的对抗不是\n  收回来撞对方\n  撞开对方\n  > 是\n    控制尺度\n    让对方失去平衡\n    占住位置\n    结合运球发力\n屁股顶人\n要有突然性，要弹回来，不要一直撅着\n攻防转换的时候看人\n> 无球挡拆\n  看队友招手\n  擦着队友过去\n> 传球失误：\n  看周围的人，传的快一点\n> 人多没有空位\n  跑到底角\n  有空位就分球给你\n  因为冲进去的人底角比较容易看到\n  因为其他人会开一点\n> 接到球\n  不要急先看队友，三威胁\n  > 看对手的\n    位置和脚\n里面接到球之前和之后看有没有离得近会来抢，在下球之前看\n可以去底角避开干扰队友，要是人\n对抗上篮:不要关注对抗，最后一下高一点，合球的时候顶开，同时左脚，运球的时候让他往后\n在里面接到球拍一下\n重心太实了\n传球注意里面的人有没有人包夹\n1v1 learning: 1.对抗到最里X 错的，到最合适的位置2. 左手正面勾手打板 3.⚠︎⚠︎转身把手肘贴身⚠︎⚠︎ 4. 三威胁: a. 假的动作重心不要过去 b. 跳投后倾 c .计划假动作，多个假动作5.突破过去，把向前的力转化为向上\n篮下接球:举手，卡住，跳半步出来接球，赌传球的人会传到防守者防不到的地方，看他眼神\n篮下单手接球:用手在高点在高点托住球，把球顺势往下，一只手卡住，\n或者跳半步\n勾手还是用大回旋，起跳充分\n接球:前摇，把球举起来，把手举起来，找一个目标，篮板手往上带\n待练:篮下卡住人接球之后跳投，要高\n要练的：\n- 原地跳\n- 原地跳接球\n- 身后接球，左边右边接球\n- 接球之后finish\n- 饶人\n- 急停转向\n- 反跑接球\n- 手腕横向拨球\n- 反向上篮\n跳不要垫一步\n在篮下转过去不要等一会，，等之前穿出来\n卡人: 脚伸过去，肩膀顶住，用胯部突进，跳起来接球，接到球让身体和篮筐一条直线，让自己处于合适上篮位置\n包夹:指的是提前占住进攻路线\n往返:脚和身体朝另一个方向，变成正常跑步，脚发力，加快速度\n转身不要夹肘\n球在天上飞的时候，想一想你应该在哪里\n篮下要跳\n无球:看无球的队友（有可能要被传球），挡住防守的\n你在里面，给突进来的队友挡住补防\n六个人不要挤在一起，给单打好的队友拉开\n> 对抗\n  尺度轻一点，卡住就可以\n  上篮也可以贴住上\n> 咸鱼向我跑过来\n  给我挡拆,我需要跑到他身后\n  让我给他无球挡拆\n夹防的时候一个在前面，一个在后面，最高目标\n一直念不要撞人\n一直念传球轻一点\n篮下转身之前看杨坤在哪里，\n转身往外转，90度或者135度投篮\n练接到球不要沉球投出去\n和之:接球的时候顺势把球收进来，可以快一点\n在右边第一步卡住，第二步举高高，第三步手提供横向的力\n> 对抗要在合球的时候\n  看有没有人上来夹，有的话立刻传出去\n  看框\n> 往后传的球怎么接\n  向一个方向横移\n> 向外传的球怎么接\n  借力往外跳一步\n转身用脚跟或者脚尖\n防高的，搓澡，手伸高\n- **篮下进攻/抢篮板：**\n- **错误动作：** 在内线要位、抢到篮板后，为了巩固位置，习惯性地向四周挥肘\"清场\"。这是最容易伤到人的情况。\n- **正确做法：** 抢到篮板后，第一反应是**高举球**或**将球收到下巴/胸前**，同时双肘**垂直向下**。用身体的转动（比如转身）来寻找下一步的出球或进攻机会，而不是靠挥动手臂。这个动作被称为“chin it”，把球收到下巴处，手肘自然就在身体两侧并朝下，非常安全。\n勾手：1. 打一个圈 2.在几乎最高点出手 3. 对方失去平衡再勾手 4. 背对，2次手运球，一次核心运球\n> 事件：我被咸鱼打在地上\n  强球的时候头不要往前凑\n  看见别人冲过来，动作不要太大\n  抢球手在前面\n> 挡拆跑\n  左边转身跑，右边直接跑\n  不用倒着跑看球\n练习拿到球右手用力搓到投篮手势\n往篮筐跑的时候，先看队友，传出去的时候逐渐转身，结束的时候缓冲\n转身大步卡住\n也可以外侧脚转，右边卡住对手\n投篮身体不要前倾，手至少在头部，\n传球\n> 中间有人的时候要从[]传球\n  侧面\n不要直着顶:配合转身，多次转身\n## 保持圆柱体\n防守的时候，手不要主动顶，收在身体\n进攻的时候用肩和屁股，手收在身边\n对抗身体不要下沉，保持直立\n二段式投篮出手点再高\n练习篮下怼人命中率\n传出来往里跑\n篮下记得对抗\n过人，假动作一边\n传球x 投篮 yes 假动作 0/3\n防守:观察队友能不能上前防守，要是1.可以，2.自己的防守者上篮威胁大 -＞防自己的人\n补防很重要\n转身的时候拍球，记得可以再走一步\n练三步上篮\n防sxc:\n1. 在他身后不要让他进来\n2. 让他不要舒服的运球，防守面积大，可以从一个方向阻止运球，挡住转身\n转身往后一点后仰投篮\n在里面的时候手举起来，一个手卡住\n对抗重心不要太低，\n投篮:运一下投篮的时候，球不要太低，放到个球位置再出手，很多时候不用蹲\n后撤步\n横向移动脚步要大\n上篮不要停\n勾手:朝向，位置几乎在篮下，同手同脚，在中间往上防止太用力，练习球托上去的动作，高点出手，不要拨手，两种情况1.发现自己过了上篮位置2.有人追\n接球投篮，预备下顿，不要球往下，球位置固定\n每次之前的routine\n里面最多运一次，也可以不运\n可以通过运球改变轴心脚，对抗一个方向不行，运球改变轴心脚\n不要弹来弹去，对抗要有一个方向有优势，\n要位越深越好，接球出来一点\n占住位置\n运球不要看地，不要太高，投篮两段，手空心\n对抗判断对手在那个位置，选择是往哪个方向转\n依靠身体硬的优势，卡住对方\n面对篮筐右边，可以卡住对手勾手\n观察周围，做事有计划，练的时候想计划\n投篮，手空心，手充分五指往下，不要球出去再全部往下，投之后保持动作\n练习快速炒菜，有节奏的炒菜\n先慢后快，沉肩卡住别人\n传球不要重心出去\n抢篮板的时候没接到球，不要把手用力往下，容易打到人\n挡拆的时候注意接球，因为跑开了，有可能有机会\n传球用更好容错的方法，传到正中，不要穿太远\n传球和运球不要重心往前\n在篮下练勾手，一只脚抬起来，重心在中间，跳起来\n顶的时候看线的位置，看对手的位置\n队友可能传球的时候不要眨眼\n试试单手抢篮板，另一只手卡主\n挡拆要往后跑的很快\n跑进去准备接球的同时也要让自己的位置处于可以投的位置\n提前准备出手动作\n投篮练习shooting pocket固定\n防守投篮手伸长点\n卡位之后不要离太远，防止被切入\n假动作之后往前侧脚突破\n假动作什么时候做:不能投篮也不能突破，用假动作找机会\n无球让投手跑过来，挡住防守的，有机会往另一个方向切\n防守对抗可以撤凳子之后抢断或者盖\n投手可以近一点防，让队友补防\n防止被掏球:以轴心脚为轴转动，找机会上篮\n上篮脚对篮筐，跳的高一点\n对抗转身，脚对篮筐，不要朝前\n上篮不要离底线太近，调整位置\n## 底线挡拆用处不大，没有切的空间\n## 篮下勾手\n- 勾不要砸\n- 蹲下一点，手和腿一起上来\n- 尽量往旁边走一点，更容易勾手\n- 脚步对了，命中率高很多\n- 训练\n- 篮下往前一点拍一下球，然后勾手\n- 反手，尽量往外一点\n- 总左/右 下角往另一个方向跑\n## 篮板\n- 先把别人卡在身后\n- 旁白有高个子帽你\n- 运球顶一下\n- 从另一边上篮或者勾手\n- 跳起来\n- 手伸出来\n- 预测球位置\n- 球比较往后\n- 往后退",
+    "suggestedTag": "",
+    "videoUrl": "",
+    "videoTitle": "",
     "archived": false,
     "createdAt": "2026-12-18T12:00:00.000Z",
     "updatedAt": "2026-12-18T12:00:00.000Z"
-  },
-  {
-    "id": "inbox-notion-002",
-    "content": "【pump fake】\n幅度小，要快一点下再上",
-    "suggestedTag": "shooting",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:59:00.000Z",
-    "updatedAt": "2026-12-18T11:59:00.000Z"
-  },
-  {
-    "id": "inbox-notion-003",
-    "content": "【看到咸鱼】\n不要拉拽",
-    "suggestedTag": "防守",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:58:00.000Z",
-    "updatedAt": "2026-12-18T11:58:00.000Z"
-  },
-  {
-    "id": "inbox-notion-004",
-    "content": "队友突破？",
-    "suggestedTag": "配合",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:57:00.000Z",
-    "updatedAt": "2026-12-18T11:57:00.000Z"
-  },
-  {
-    "id": "inbox-notion-005",
-    "content": "要球位置（如果一边是空的），可以低位要球",
-    "suggestedTag": "",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:56:00.000Z",
-    "updatedAt": "2026-12-18T11:56:00.000Z"
-  },
-  {
-    "id": "inbox-notion-006",
-    "content": "【篮下接到球】\n接之前看要传给谁\n做一个转身的假动作\n然后直接传",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:55:00.000Z",
-    "updatedAt": "2026-12-18T11:55:00.000Z"
-  },
-  {
-    "id": "inbox-notion-007",
-    "content": "【正确防守】\n从脚步和身体防守\n手不要出圆柱体\n盖帽可以朝侧面走\n盖帽不要冲到别人身上，手不要戳到别人脸上\n【别人在你前面】\n不要伸手\n【别人要投篮】\n不要手往前伸\n不要冲到别人身上",
-    "suggestedTag": "防守",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:54:00.000Z",
-    "updatedAt": "2026-12-18T11:54:00.000Z"
-  },
-  {
-    "id": "inbox-notion-008",
-    "content": "【接球走步】\n正确:跳步\n接到球先看，不要动脚",
-    "suggestedTag": "接球",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:53:00.000Z",
-    "updatedAt": "2026-12-18T11:53:00.000Z"
-  },
-  {
-    "id": "inbox-notion-009",
-    "content": "【往里突的时候】\n看队友在哪",
-    "suggestedTag": "",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:52:00.000Z",
-    "updatedAt": "2026-12-18T11:52:00.000Z"
-  },
-  {
-    "id": "inbox-notion-010",
-    "content": "【近的地方被传球手往[]放】\n下",
-    "suggestedTag": "配合",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:51:00.000Z",
-    "updatedAt": "2026-12-18T11:51:00.000Z"
-  },
-  {
-    "id": "inbox-notion-011",
-    "content": "【不要往[]的地方出3分（为了能转身顿一下）】\n人多",
-    "suggestedTag": "shooting",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:50:00.000Z",
-    "updatedAt": "2026-12-18T11:50:00.000Z"
-  },
-  {
-    "id": "inbox-notion-012",
-    "content": "【防守对面冲过来】\n用下肢",
-    "suggestedTag": "防守",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:49:00.000Z",
-    "updatedAt": "2026-12-18T11:49:00.000Z"
-  },
-  {
-    "id": "inbox-notion-013",
-    "content": "【接球投篮】\n【砸脖子（or胸）往下到[]】\nshooting pocket: 每次投篮的起始位置\n好处：不容易被拨掉",
-    "suggestedTag": "接球",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:48:00.000Z",
-    "updatedAt": "2026-12-18T11:48:00.000Z"
-  },
-  {
-    "id": "inbox-notion-014",
-    "content": "【篮下接球 in general】\n不要球太沉，放高",
-    "suggestedTag": "接球",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:47:00.000Z",
-    "updatedAt": "2026-12-18T11:47:00.000Z"
-  },
-  {
-    "id": "inbox-notion-015",
-    "content": "【撤步】\n不要低头\n不要重心太低",
-    "suggestedTag": "运球",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:46:00.000Z",
-    "updatedAt": "2026-12-18T11:46:00.000Z"
-  },
-  {
-    "id": "inbox-notion-016",
-    "content": "【跳投】\n最好最高点出手（有下落的感觉\n运一步不要看球\n重心不要太低",
-    "suggestedTag": "shooting",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:45:00.000Z",
-    "updatedAt": "2026-12-18T11:45:00.000Z"
-  },
-  {
-    "id": "inbox-notion-017",
-    "content": "【你在里面？】\n如果自己人比较强，就出来",
-    "suggestedTag": "",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:44:00.000Z",
-    "updatedAt": "2026-12-18T11:44:00.000Z"
-  },
-  {
-    "id": "inbox-notion-018",
-    "content": "【篮下在里面卡住对面】\n头看队友，身体卡住\n一只手接下来，两只手抓住\n顶一下或者运一下\n跳\n【篮下接到球】\n不要甩\n有人屁股顶一下",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:43:00.000Z",
-    "updatedAt": "2026-12-18T11:43:00.000Z"
-  },
-  {
-    "id": "inbox-notion-019",
-    "content": "【防的人投出去了？】\n继续防他",
-    "suggestedTag": "防守",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:42:00.000Z",
-    "updatedAt": "2026-12-18T11:42:00.000Z"
-  },
-  {
-    "id": "inbox-notion-020",
-    "content": "【你持球，对方离你很近，防止他掏你球】\n脚往后一步",
-    "suggestedTag": "",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:41:00.000Z",
-    "updatedAt": "2026-12-18T11:41:00.000Z"
-  },
-  {
-    "id": "inbox-notion-021",
-    "content": "【跑位】\n里面比外面好\n跑没人的地方\n注意防守者什么时候没看你\n队友传球的时候往外一步",
-    "suggestedTag": "配合",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:40:00.000Z",
-    "updatedAt": "2026-12-18T11:40:00.000Z"
-  },
-  {
-    "id": "inbox-notion-022",
-    "content": "【勾手会忘的】\n两只手指抓住球，举高",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:39:00.000Z",
-    "updatedAt": "2026-12-18T11:39:00.000Z"
-  },
-  {
-    "id": "inbox-notion-023",
-    "content": "【接球】\n【球往后面飞？】\n侧身\n【球往旁边飞】\n横步过去\n【球没完全控制住】\n拍一下球",
-    "suggestedTag": "接球",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:38:00.000Z",
-    "updatedAt": "2026-12-18T11:38:00.000Z"
-  },
-  {
-    "id": "inbox-notion-024",
-    "content": "【卡位】\n身体也可以侧面贴住\n观察哪个位置适合接球\n可以贴住对方换一侧：先动右脚（小步），然后以右脚为轴转\n身体站直\n用肩和屁股不让对面动\n重要：传出来的时候顶一下",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:37:00.000Z",
-    "updatedAt": "2026-12-18T11:37:00.000Z"
-  },
-  {
-    "id": "inbox-notion-025",
-    "content": "kun:",
-    "suggestedTag": "",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:36:00.000Z",
-    "updatedAt": "2026-12-18T11:36:00.000Z"
-  },
-  {
-    "id": "inbox-notion-026",
-    "content": "【卡位的问题】\n身体太向前，陷在别人身体里面\n卡位没有贴住别人，要用背部顶一下别人",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:35:00.000Z",
-    "updatedAt": "2026-12-18T11:35:00.000Z"
-  },
-  {
-    "id": "inbox-notion-027",
-    "content": "【杨坤重心高的时候】\n顶的动，否则顶不动",
-    "suggestedTag": "",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:34:00.000Z",
-    "updatedAt": "2026-12-18T11:34:00.000Z"
-  },
-  {
-    "id": "inbox-notion-028",
-    "content": "【咸鱼】\n身高体重差不多，顶不动，但他手短，可以用身体把他和球隔开",
-    "suggestedTag": "",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:33:00.000Z",
-    "updatedAt": "2026-12-18T11:33:00.000Z"
-  },
-  {
-    "id": "inbox-notion-029",
-    "content": "勾手要举起来，不要太后\n中间卡住撞一下接球，接到再撞一下上篮\n远离防守者的手接球\nnba中间卡住跳起来勾手",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:32:00.000Z",
-    "updatedAt": "2026-12-18T11:32:00.000Z"
-  },
-  {
-    "id": "inbox-notion-030",
-    "content": "【不要运球】\n出三分以后花更多的时间观察",
-    "suggestedTag": "运球",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:31:00.000Z",
-    "updatedAt": "2026-12-18T11:31:00.000Z"
-  },
-  {
-    "id": "inbox-notion-031",
-    "content": "【篮下卡住人】\n单手示意接球（上或者下），接到球的一瞬间双手持球",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:30:00.000Z",
-    "updatedAt": "2026-12-18T11:30:00.000Z"
-  },
-  {
-    "id": "inbox-notion-032",
-    "content": "防守:围棋黑棋白棋\n勾手alternative\n1.顶一下\n2.转身（尽量往侧面）\n3.投篮，单脚？",
-    "suggestedTag": "防守",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:29:00.000Z",
-    "updatedAt": "2026-12-18T11:29:00.000Z"
-  },
-  {
-    "id": "inbox-notion-033",
-    "content": "练连贯\n篮下，不要\n护球（要感受到后面有人）\n顶开空间\n- 在3对3中，强制要求自己：**每次传球后必须移动**（空切、为队友掩护、拉开空间）。",
-    "suggestedTag": "配合",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:28:00.000Z",
-    "updatedAt": "2026-12-18T11:28:00.000Z"
-  },
-  {
-    "id": "inbox-notion-034",
-    "content": "对面挡拆说下方向\nregister feedback during training\n抢篮板不要勉强\n在里面了，要卡住追上来的人接球\n动作要能杀住",
-    "suggestedTag": "配合",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:27:00.000Z",
-    "updatedAt": "2026-12-18T11:27:00.000Z"
-  },
-  {
-    "id": "inbox-notion-035",
-    "content": "篮下的动作，炸球，顶一下，上篮要顺畅",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:26:00.000Z",
-    "updatedAt": "2026-12-18T11:26:00.000Z"
-  },
-  {
-    "id": "inbox-notion-036",
-    "content": "【正确的对抗不是】\n收回来撞对方\n撞开对方\n【是】\n控制尺度\n让对方失去平衡\n占住位置\n结合运球发力",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:25:00.000Z",
-    "updatedAt": "2026-12-18T11:25:00.000Z"
-  },
-  {
-    "id": "inbox-notion-037",
-    "content": "屁股顶人\n要有突然性，要弹回来，不要一直撅着\n攻防转换的时候看人",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:24:00.000Z",
-    "updatedAt": "2026-12-18T11:24:00.000Z"
-  },
-  {
-    "id": "inbox-notion-038",
-    "content": "【无球挡拆】\n看队友招手\n擦着队友过去",
-    "suggestedTag": "配合",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:23:00.000Z",
-    "updatedAt": "2026-12-18T11:23:00.000Z"
-  },
-  {
-    "id": "inbox-notion-039",
-    "content": "【传球失误：】\n看周围的人，传的快一点",
-    "suggestedTag": "配合",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:22:00.000Z",
-    "updatedAt": "2026-12-18T11:22:00.000Z"
-  },
-  {
-    "id": "inbox-notion-040",
-    "content": "【人多没有空位】\n跑到底角\n有空位就分球给你\n因为冲进去的人底角比较容易看到\n因为其他人会开一点",
-    "suggestedTag": "配合",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:21:00.000Z",
-    "updatedAt": "2026-12-18T11:21:00.000Z"
-  },
-  {
-    "id": "inbox-notion-041",
-    "content": "【接到球】\n不要急先看队友，三威胁\n【看对手的】\n位置和脚",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:20:00.000Z",
-    "updatedAt": "2026-12-18T11:20:00.000Z"
-  },
-  {
-    "id": "inbox-notion-042",
-    "content": "里面接到球之前和之后看有没有离得近会来抢，在下球之前看\n可以去底角避开干扰队友，要是人\n对抗上篮:不要关注对抗，最后一下高一点，合球的时候顶开，同时左脚，运球的时候让他往后\n在里面接到球拍一下\n重心太实了",
-    "suggestedTag": "配合",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:19:00.000Z",
-    "updatedAt": "2026-12-18T11:19:00.000Z"
-  },
-  {
-    "id": "inbox-notion-043",
-    "content": "传球注意里面的人有没有人包夹\n1v1 learning: 1.对抗到最里X 错的，到最合适的位置2. 左手正面勾手打板 3.⚠︎⚠︎转身把手肘贴身⚠︎⚠︎ 4. 三威胁: a. 假的动作重心不要过去 b. 跳投后倾 c .计划假动作，多个假动作5.突破过去，把向前的力转化为向上\n篮下接球:举手，卡住，跳半步出来接球，赌传球的人会传到防守者防不到的地方，看他眼神\n篮下单手接球:用手在高点在高点托住球，把球顺势往下，一只手卡住，\n或者跳半步",
-    "suggestedTag": "防守",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:18:00.000Z",
-    "updatedAt": "2026-12-18T11:18:00.000Z"
-  },
-  {
-    "id": "inbox-notion-044",
-    "content": "勾手还是用大回旋，起跳充分\n接球:前摇，把球举起来，把手举起来，找一个目标，篮板手往上带\n待练:篮下卡住人接球之后跳投，要高\n要练的：\n- 原地跳",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:17:00.000Z",
-    "updatedAt": "2026-12-18T11:17:00.000Z"
-  },
-  {
-    "id": "inbox-notion-045",
-    "content": "- 原地跳接球\n- 身后接球，左边右边接球\n- 接球之后finish\n- 饶人\n- 急停转向",
-    "suggestedTag": "接球",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:16:00.000Z",
-    "updatedAt": "2026-12-18T11:16:00.000Z"
-  },
-  {
-    "id": "inbox-notion-046",
-    "content": "- 反跑接球\n- 手腕横向拨球\n- 反向上篮\n跳不要垫一步\n在篮下转过去不要等一会，，等之前穿出来",
-    "suggestedTag": "接球",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:15:00.000Z",
-    "updatedAt": "2026-12-18T11:15:00.000Z"
-  },
-  {
-    "id": "inbox-notion-047",
-    "content": "卡人: 脚伸过去，肩膀顶住，用胯部突进，跳起来接球，接到球让身体和篮筐一条直线，让自己处于合适上篮位置\n包夹:指的是提前占住进攻路线\n往返:脚和身体朝另一个方向，变成正常跑步，脚发力，加快速度\n转身不要夹肘\n球在天上飞的时候，想一想你应该在哪里",
-    "suggestedTag": "接球",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:14:00.000Z",
-    "updatedAt": "2026-12-18T11:14:00.000Z"
-  },
-  {
-    "id": "inbox-notion-048",
-    "content": "篮下要跳\n无球:看无球的队友（有可能要被传球），挡住防守的\n你在里面，给突进来的队友挡住补防\n六个人不要挤在一起，给单打好的队友拉开",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:13:00.000Z",
-    "updatedAt": "2026-12-18T11:13:00.000Z"
-  },
-  {
-    "id": "inbox-notion-049",
-    "content": "【对抗】\n尺度轻一点，卡住就可以\n上篮也可以贴住上",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:12:00.000Z",
-    "updatedAt": "2026-12-18T11:12:00.000Z"
-  },
-  {
-    "id": "inbox-notion-050",
-    "content": "【咸鱼向我跑过来】\n给我挡拆,我需要跑到他身后\n让我给他无球挡拆",
-    "suggestedTag": "配合",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:11:00.000Z",
-    "updatedAt": "2026-12-18T11:11:00.000Z"
-  },
-  {
-    "id": "inbox-notion-051",
-    "content": "夹防的时候一个在前面，一个在后面，最高目标\n一直念不要撞人\n一直念传球轻一点\n篮下转身之前看杨坤在哪里，\n转身往外转，90度或者135度投篮",
-    "suggestedTag": "防守",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:10:00.000Z",
-    "updatedAt": "2026-12-18T11:10:00.000Z"
-  },
-  {
-    "id": "inbox-notion-052",
-    "content": "练接到球不要沉球投出去\n和之:接球的时候顺势把球收进来，可以快一点\n在右边第一步卡住，第二步举高高，第三步手提供横向的力",
-    "suggestedTag": "接球",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:09:00.000Z",
-    "updatedAt": "2026-12-18T11:09:00.000Z"
-  },
-  {
-    "id": "inbox-notion-053",
-    "content": "【对抗要在合球的时候】\n看有没有人上来夹，有的话立刻传出去\n看框",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:08:00.000Z",
-    "updatedAt": "2026-12-18T11:08:00.000Z"
-  },
-  {
-    "id": "inbox-notion-054",
-    "content": "【往后传的球怎么接】\n向一个方向横移",
-    "suggestedTag": "",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:07:00.000Z",
-    "updatedAt": "2026-12-18T11:07:00.000Z"
-  },
-  {
-    "id": "inbox-notion-055",
-    "content": "【向外传的球怎么接】\n借力往外跳一步",
-    "suggestedTag": "",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:06:00.000Z",
-    "updatedAt": "2026-12-18T11:06:00.000Z"
-  },
-  {
-    "id": "inbox-notion-056",
-    "content": "转身用脚跟或者脚尖\n防高的，搓澡，手伸高\n- **篮下进攻/抢篮板：**\n- **错误动作：** 在内线要位、抢到篮板后，为了巩固位置，习惯性地向四周挥肘\"清场\"。这是最容易伤到人的情况。\n- **正确做法：** 抢到篮板后，第一反应是**高举球**或**将球收到下巴/胸前**，同时双肘**垂直向下**。用身体的转动（比如转身）来寻找下一步的出球或进攻机会，而不是靠挥动手臂。这个动作被称为“chin it”，把球收到下巴处，手肘自然就在身体两侧并朝下，非常安全。",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:05:00.000Z",
-    "updatedAt": "2026-12-18T11:05:00.000Z"
-  },
-  {
-    "id": "inbox-notion-057",
-    "content": "勾手：1. 打一个圈 2.在几乎最高点出手 3. 对方失去平衡再勾手 4. 背对，2次手运球，一次核心运球",
-    "suggestedTag": "运球",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:04:00.000Z",
-    "updatedAt": "2026-12-18T11:04:00.000Z"
-  },
-  {
-    "id": "inbox-notion-058",
-    "content": "【事件：我被咸鱼打在地上】\n强球的时候头不要往前凑\n看见别人冲过来，动作不要太大\n抢球手在前面",
-    "suggestedTag": "",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:03:00.000Z",
-    "updatedAt": "2026-12-18T11:03:00.000Z"
-  },
-  {
-    "id": "inbox-notion-059",
-    "content": "【挡拆跑】\n左边转身跑，右边直接跑\n不用倒着跑看球",
-    "suggestedTag": "配合",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:02:00.000Z",
-    "updatedAt": "2026-12-18T11:02:00.000Z"
-  },
-  {
-    "id": "inbox-notion-060",
-    "content": "练习拿到球右手用力搓到投篮手势\n往篮筐跑的时候，先看队友，传出去的时候逐渐转身，结束的时候缓冲\n转身大步卡住\n也可以外侧脚转，右边卡住对手\n投篮身体不要前倾，手至少在头部，",
-    "suggestedTag": "shooting",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:01:00.000Z",
-    "updatedAt": "2026-12-18T11:01:00.000Z"
-  },
-  {
-    "id": "inbox-notion-061",
-    "content": "传球",
-    "suggestedTag": "配合",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T11:00:00.000Z",
-    "updatedAt": "2026-12-18T11:00:00.000Z"
-  },
-  {
-    "id": "inbox-notion-062",
-    "content": "【中间有人的时候要从[]传球】\n侧面",
-    "suggestedTag": "配合",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T10:59:00.000Z",
-    "updatedAt": "2026-12-18T10:59:00.000Z"
-  },
-  {
-    "id": "inbox-notion-063",
-    "content": "不要直着顶:配合转身，多次转身",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T10:58:00.000Z",
-    "updatedAt": "2026-12-18T10:58:00.000Z"
-  },
-  {
-    "id": "inbox-notion-064",
-    "content": "## 保持圆柱体\n防守的时候，手不要主动顶，收在身体\n进攻的时候用肩和屁股，手收在身边\n对抗身体不要下沉，保持直立\n二段式投篮出手点再高\n练习篮下怼人命中率\n传出来往里跑\n篮下记得对抗\n过人，假动作一边\n传球x 投篮 yes 假动作 0/3\n防守:观察队友能不能上前防守，要是1.可以，2.自己的防守者上篮威胁大 -＞防自己的人\n补防很重要\n转身的时候拍球，记得可以再走一步\n练三步上篮\n防sxc:\n1. 在他身后不要让他进来\n2. 让他不要舒服的运球，防守面积大，可以从一个方向阻止运球，挡住转身\n转身往后一点后仰投篮\n在里面的时候手举起来，一个手卡住\n对抗重心不要太低，\n投篮:运一下投篮的时候，球不要太低，放到个球位置再出手，很多时候不用蹲\n后撤步\n横向移动脚步要大\n上篮不要停\n勾手:朝向，位置几乎在篮下，同手同脚，在中间往上防止太用力，练习球托上去的动作，高点出手，不要拨手，两种情况1.发现自己过了上篮位置2.有人追\n接球投篮，预备下顿，不要球往下，球位置固定\n每次之前的routine\n里面最多运一次，也可以不运\n可以通过运球改变轴心脚，对抗一个方向不行，运球改变轴心脚\n不要弹来弹去，对抗要有一个方向有优势，\n要位越深越好，接球出来一点\n占住位置\n运球不要看地，不要太高，投篮两段，手空心\n对抗判断对手在那个位置，选择是往哪个方向转\n依靠身体硬的优势，卡住对方\n面对篮筐右边，可以卡住对手勾手\n观察周围，做事有计划，练的时候想计划\n投篮，手空心，手充分五指往下，不要球出去再全部往下，投之后保持动作\n练习快速炒菜，有节奏的炒菜\n先慢后快，沉肩卡住别人\n传球不要重心出去\n抢篮板的时候没接到球，不要把手用力往下，容易打到人\n挡拆的时候注意接球，因为跑开了，有可能有机会\n传球用更好容错的方法，传到正中，不要穿太远\n传球和运球不要重心往前\n在篮下练勾手，一只脚抬起来，重心在中间，跳起来\n顶的时候看线的位置，看对手的位置\n队友可能传球的时候不要眨眼\n试试单手抢篮板，另一只手卡主\n挡拆要往后跑的很快\n跑进去准备接球的同时也要让自己的位置处于可以投的位置\n提前准备出手动作\n投篮练习shooting pocket固定\n防守投篮手伸长点\n卡位之后不要离太远，防止被切入\n假动作之后往前侧脚突破\n假动作什么时候做:不能投篮也不能突破，用假动作找机会\n无球让投手跑过来，挡住防守的，有机会往另一个方向切\n防守对抗可以撤凳子之后抢断或者盖\n投手可以近一点防，让队友补防\n防止被掏球:以轴心脚为轴转动，找机会上篮\n上篮脚对篮筐，跳的高一点\n对抗转身，脚对篮筐，不要朝前\n上篮不要离底线太近，调整位置",
-    "suggestedTag": "防守",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T10:57:00.000Z",
-    "updatedAt": "2026-12-18T10:57:00.000Z"
-  },
-  {
-    "id": "inbox-notion-065",
-    "content": "## 底线挡拆用处不大，没有切的空间",
-    "suggestedTag": "配合",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T10:56:00.000Z",
-    "updatedAt": "2026-12-18T10:56:00.000Z"
-  },
-  {
-    "id": "inbox-notion-066",
-    "content": "## 篮下勾手\n- 勾不要砸\n- 蹲下一点，手和腿一起上来\n- 尽量往旁边走一点，更容易勾手\n- 脚步对了，命中率高很多\n- 训练\n- 篮下往前一点拍一下球，然后勾手\n- 反手，尽量往外一点\n- 总左/右 下角往另一个方向跑",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T10:55:00.000Z",
-    "updatedAt": "2026-12-18T10:55:00.000Z"
-  },
-  {
-    "id": "inbox-notion-067",
-    "content": "## 篮板\n- 先把别人卡在身后\n- 旁白有高个子帽你\n- 运球顶一下\n- 从另一边上篮或者勾手\n- 跳起来\n- 手伸出来\n- 预测球位置\n- 球比较往后\n- 往后退",
-    "suggestedTag": "篮下",
-    "videoUrl": "",
-    "videoTitle": "",
-    "archived": false,
-    "createdAt": "2026-12-18T10:54:00.000Z",
-    "updatedAt": "2026-12-18T10:54:00.000Z"
   }
 ];

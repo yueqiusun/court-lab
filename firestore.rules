@@ -84,7 +84,7 @@ rules_version = '2';
 // Document ID: ^[A-Za-z0-9_-]{1,64}$ (must equal data.id)
 // Exact Keys (8):
 //   - id: string (required, 1..64, == noteId, IMMUTABLE)
-//   - content: string (required, 1..4000)
+//   - content: string (required, 1..40000)
 //   - suggestedTag: string (required, '' OR in DRILL_TAGS)
 //   - videoUrl: string (required, '' OR http(s) URL <= 1000)
 //   - videoTitle: string (required, 0..200; must be '' when videoUrl == '')
@@ -308,7 +308,7 @@ service cloud.firestore {
           'updatedAt'
         ]) &&
         data.id == noteId &&
-        data.content is string && data.content != '' && data.content.size() <= 4000 &&
+        data.content is string && data.content != '' && data.content.size() <= 40000 &&
         data.suggestedTag is string && (data.suggestedTag == '' || data.suggestedTag in allowedTags()) &&
         isValidOptionalHttpUrl(data.videoUrl, 1000) &&
         data.videoTitle is string && data.videoTitle.size() <= 200 &&

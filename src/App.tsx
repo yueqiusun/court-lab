@@ -13,27 +13,26 @@ import {
 import type {
   ActiveTab,
   Drill,
-  DrillTag,
   InboxNote,
   Routine,
   SyncStatus,
 } from './types';
 import { firebaseProjectId, isFirebaseConfigured } from './lib/firebase';
 import {
-  importNotionInboxToCloud,
+  SCRATCHPAD_ID,
   importNotionSeedToCloud,
   loadInitialLocalData,
   removeDrill,
-  removeInboxNote,
   removeRoutine,
   saveLocalSnapshot,
   subscribeCloudData,
+  syncMissingRoutinesToCloud,
+  syncUnifiedInboxScratchpad,
   upsertDrill,
   upsertInboxNote,
   upsertRoutine,
 } from './lib/store';
-import { SEED_INBOX } from './data/seedData';
-import { createId, isValidDrillTag } from './lib/parsers';
+import { createId, parseShareText } from './lib/parsers';
 import { DrillsView } from './components/DrillsView';
 import { DrillEditorModal } from './components/DrillEditorModal';
 import { RoutinesView } from './components/RoutinesView';
@@ -57,8 +56,11 @@ export function App() {
   // Modals
   const [drillEditorOpen, setDrillEditorOpen] = useState(false);
   const [editingDrill, setEditingDrill] = useState<Drill | null>(null);
-  const [promotingInboxNote, setPromotingInboxNote] =
-    useState<InboxNote | null>(null);
+  const [promotePrefill, setPromotePrefill] = useState<{
+    title: string;
+    notes: string;
+    videoLinks?: Drill['videoLinks'];
+  } | null>(null);
 
   const [routineEditorOpen, setRoutineEditorOpen] = useState(false);
   const [editingRoutine, setEditingRoutine] = useState<Routine | null>(null);
@@ -67,7 +69,8 @@ export function App() {
 
   const [dataSheetOpen, setDataSheetOpen] = useState(false);
   const [importingSeed, setImportingSeed] = useState(false);
-  const [importingInbox, setImportingInbox] = useState(false);
+  const [migratingScratchpad, setMigratingScratchpad] = useState(false);
+  const [syncingRoutines, setSyncingRoutines] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -116,16 +119,23 @@ export function App() {
     };
   }, []);
 
-  const activeInboxCount = useMemo(
-    () => inbox.filter((n) => !n.archived).length,
-    [inbox]
-  );
-
-  const missingNotionInboxCount = useMemo(() => {
-    if (!isFirebaseConfigured) return 0;
-    const existing = new Set(inbox.map((n) => n.id));
-    return SEED_INBOX.filter((n) => !existing.has(n.id)).length;
+  const scratchpad = useMemo(() => {
+    const exact = inbox.find((n) => n.id === SCRATCHPAD_ID);
+    if (exact) return exact;
+    return inbox[0] ?? null;
   }, [inbox]);
+
+  const needsScratchpadMigration = useMemo(() => {
+    if (!isFirebaseConfigured) return false;
+    const hasUnified = inbox.some((n) => n.id === SCRATCHPAD_ID);
+    const hasLegacy = inbox.some((n) => n.id !== SCRATCHPAD_ID);
+    return !hasUnified || hasLegacy;
+  }, [inbox]);
+
+  const missingXianyuRoutine = useMemo(() => {
+    if (!isFirebaseConfigured) return false;
+    return !routines.some((r) => r.id === 'routine-xianyu');
+  }, [routines]);
 
   // Drill CRUD
   const handleSaveDrill = async (drill: Drill) => {
@@ -142,17 +152,10 @@ export function App() {
         });
       }
       setSelectedDrillId(clean.id);
-
-      if (promotingInboxNote) {
-        const archivedNote: InboxNote = {
-          ...promotingInboxNote,
-          archived: true,
-          updatedAt: new Date().toISOString(),
-        };
-        await handleUpdateInboxNote(archivedNote);
-        setPromotingInboxNote(null);
+      if (promotePrefill) {
+        setPromotePrefill(null);
         setActiveTab('drills');
-        showToast(`已将随手记转为动作「${clean.title}」`);
+        showToast(`已转为动作「${clean.title}」`);
       } else {
         showToast(editingDrill ? '动作已更新' : `已新建动作「${clean.title}」`);
       }
@@ -257,74 +260,92 @@ export function App() {
     }
   };
 
-  // Inbox CRUD
-  const handleAddInboxNote = async (note: InboxNote) => {
+  // Unified Inbox Scratchpad save
+  const handleSaveScratchpadContent = async (nextContent: string) => {
+    const now = new Date().toISOString();
+    const note: InboxNote = {
+      id: SCRATCHPAD_ID,
+      content: nextContent,
+      suggestedTag: '',
+      videoUrl: '',
+      videoTitle: '',
+      archived: false,
+      createdAt: scratchpad?.createdAt ?? now,
+      updatedAt: now,
+    };
     try {
       const clean = await upsertInboxNote(note);
       if (!isFirebaseConfigured) {
-        setInbox((prev) => {
-          const next = [clean, ...prev];
-          saveLocalSnapshot({ inbox: next });
-          return next;
-        });
+        const next = [clean];
+        setInbox(next);
+        saveLocalSnapshot({ inbox: next });
       }
-      showToast('已记入 Inbox');
+      showToast('随手记已保存');
     } catch (err) {
       showToast(
-        err instanceof Error ? `保存失败：${err.message}` : '保存随手记失败'
+        err instanceof Error
+          ? `保存失败：${err.message}（若刚更新规则，请确认已在 Firebase 控制台发布新版 firestore.rules）`
+          : '保存随手记失败'
       );
     }
   };
 
-  const handleUpdateInboxNote = async (note: InboxNote) => {
+  const handleMigrateScratchpad = async () => {
+    setMigratingScratchpad(true);
     try {
-      const clean = await upsertInboxNote(note);
+      const unified = await syncUnifiedInboxScratchpad(inbox);
       if (!isFirebaseConfigured) {
-        setInbox((prev) => {
-          const next = prev.map((n) => (n.id === clean.id ? clean : n));
-          saveLocalSnapshot({ inbox: next });
-          return next;
-        });
+        setInbox([unified]);
+        saveLocalSnapshot({ inbox: [unified] });
       }
+      showToast('已整理为单块可折叠随手记，以后无需再导入');
     } catch (err) {
       showToast(
-        err instanceof Error ? `更新失败：${err.message}` : '更新随手记失败'
+        err instanceof Error
+          ? `整理失败：${err.message}（请确认已发布新版 firestore.rules）`
+          : '整理随手记失败'
       );
+    } finally {
+      setMigratingScratchpad(false);
     }
   };
 
-  const handleDeleteInboxNote = async (note: InboxNote) => {
+  const handleSyncMissingRoutines = async () => {
+    setSyncingRoutines(true);
     try {
-      await removeInboxNote(note.id);
-      if (!isFirebaseConfigured) {
-        setInbox((prev) => {
-          const next = prev.filter((n) => n.id !== note.id);
-          saveLocalSnapshot({ inbox: next });
-          return next;
-        });
+      const added = await syncMissingRoutinesToCloud(
+        new Set(routines.map((r) => r.id))
+      );
+      if (added > 0) {
+        showToast('已添加「和咸鱼练」课表到云端');
+      } else {
+        showToast('课表已是最新');
       }
-      showToast('已删除随手记');
     } catch (err) {
       showToast(
-        err instanceof Error ? `删除失败：${err.message}` : '删除失败'
+        err instanceof Error ? `同步失败：${err.message}` : '同步课表失败'
       );
+    } finally {
+      setSyncingRoutines(false);
     }
   };
 
-  const handleAppendInboxToDrill = async (
-    note: InboxNote,
+  const handleAppendSnippetToDrill = async (
+    title: string,
+    body: string,
     drill: Drill,
     mode: 'notes' | 'recall',
     question?: string
   ) => {
     const now = new Date().toISOString();
+    const parsed = parseShareText(`${title}\n${body}`);
     const updatedLinks = [...drill.videoLinks];
-    if (note.videoUrl && !updatedLinks.some((v) => v.url === note.videoUrl)) {
+    if (parsed.url && !updatedLinks.some((v) => v.url === parsed.url)) {
       updatedLinks.push({
         id: createId('vid'),
-        title: note.videoTitle || '随手记附带视频',
-        url: note.videoUrl,
-        timestamp: '',
+        title: parsed.title || title || '参考视频',
+        url: parsed.url,
+        timestamp: parsed.timestamp,
       });
     }
 
@@ -334,7 +355,7 @@ export function App() {
             ...drill,
             recallCards: [
               ...drill.recallCards,
-              { id: createId('rc'), question, answer: note.content },
+              { id: createId('rc'), question, answer: body || title },
             ],
             videoLinks: updatedLinks,
             updatedAt: now,
@@ -342,15 +363,14 @@ export function App() {
         : {
             ...drill,
             notes: drill.notes.trim()
-              ? `${drill.notes.trim()}\n- ${note.content}`
-              : `- ${note.content}`,
+              ? `${drill.notes.trim()}\n- ${title}${body && body !== title ? `\n  ${body}` : ''}`
+              : `- ${title}${body && body !== title ? `\n  ${body}` : ''}`,
             videoLinks: updatedLinks,
             updatedAt: now,
           };
 
     await handleSaveDrill(updatedDrill);
-    await handleUpdateInboxNote({ ...note, archived: true, updatedAt: now });
-    showToast(`已归入「${drill.title}」并归档`);
+    showToast(`已归入「${drill.title}」`);
   };
 
   const handleImportSeedToCloud = async () => {
@@ -362,16 +382,18 @@ export function App() {
         new Set(routines.map((r) => r.id)),
         new Set(inbox.map((n) => n.id))
       );
+      if (needsScratchpadMigration) {
+        await syncUnifiedInboxScratchpad(inbox);
+      }
       if (
         res.addedDrills === 0 &&
         res.addedRoutines === 0 &&
-        res.addedInbox === 0
+        res.addedInbox === 0 &&
+        !needsScratchpadMigration
       ) {
-        showToast('Notion 初始数据已全部在云端，无需重复导入');
+        showToast('云端数据已是最新，无需重复导入');
       } else {
-        showToast(
-          `已补齐导入 ${res.addedDrills} 动作 · ${res.addedRoutines} 课表 · ${res.addedInbox} 条随手记`
-        );
+        showToast('Notion 数据已同步到云端（只需导入这一次）');
       }
       setDataSheetOpen(false);
     } catch (err) {
@@ -382,27 +404,6 @@ export function App() {
       );
     } finally {
       setImportingSeed(false);
-    }
-  };
-
-  const handleImportNotionInboxOnly = async () => {
-    if (!isFirebaseConfigured) return;
-    setImportingInbox(true);
-    try {
-      const added = await importNotionInboxToCloud(
-        new Set(inbox.map((n) => n.id))
-      );
-      if (added === 0) {
-        showToast('Notion「篮球训练」笔记已全部在随手记里');
-      } else {
-        showToast(`已导入 ${added} 条 Notion「篮球训练」笔记到随手记`);
-      }
-    } catch (err) {
-      showToast(
-        err instanceof Error ? `导入失败：${err.message}` : '导入随手记失败'
-      );
-    } finally {
-      setImportingInbox(false);
     }
   };
 
@@ -425,34 +426,6 @@ export function App() {
     URL.revokeObjectURL(url);
     showToast('已导出 JSON 备份');
   };
-
-  const promotePrefill = useMemo(() => {
-    if (!promotingInboxNote) return undefined;
-    const firstLine = promotingInboxNote.content.split('\n')[0] || '';
-    const cleanFirst = firstLine.replace(/^[【#\s]+|[】\s]+$/g, '');
-    const titleGuess =
-      promotingInboxNote.videoTitle ||
-      (cleanFirst.length <= 24 ? cleanFirst : '');
-    const tags: DrillTag[] = isValidDrillTag(promotingInboxNote.suggestedTag)
-      ? [promotingInboxNote.suggestedTag]
-      : [];
-    const videoLinks = promotingInboxNote.videoUrl
-      ? [
-          {
-            id: createId('vid'),
-            title: promotingInboxNote.videoTitle || '参考视频',
-            url: promotingInboxNote.videoUrl,
-            timestamp: '',
-          },
-        ]
-      : [];
-    return {
-      title: titleGuess,
-      notes: promotingInboxNote.content,
-      tags,
-      videoLinks,
-    };
-  }, [promotingInboxNote]);
 
   return (
     <div className="min-h-dvh bg-[#F6F5F1] text-[#141413]">
@@ -522,15 +495,10 @@ export function App() {
             >
               <Inbox className="h-3.5 w-3.5" />
               随手记
-              {activeInboxCount > 0 && (
-                <span className="rounded-full bg-[#C86D2D] px-1.5 py-0.2 font-mono text-[10px] font-bold text-white">
-                  {activeInboxCount}
-                </span>
-              )}
             </button>
           </nav>
 
-          {/* Right Controls: Sync Pill + Data/Quick Capture */}
+          {/* Right Controls: Sync Pill + Quick Capture */}
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -579,13 +547,13 @@ export function App() {
         </div>
       </header>
 
-      {/* Cloud error alert banner if Firestore rules not yet published */}
+      {/* Cloud error alert banner */}
       {syncStatus.mode === 'cloud' && syncStatus.state === 'error' && (
         <div
           role="alert"
           className="border-b border-red-200 bg-red-50 px-4 py-2.5 text-center text-xs font-medium text-red-700"
         >
-          Firestore 同步异常：{syncStatus.message}（请确认已在 Firebase 控制台创建 Firestore 并手动发布 firestore.rules）
+          Firestore 同步异常：{syncStatus.message}（请确认已在 Firebase 控制台发布新版 firestore.rules）
         </div>
       )}
 
@@ -598,12 +566,12 @@ export function App() {
             onSelectDrill={setSelectedDrillId}
             onCreateDrill={() => {
               setEditingDrill(null);
-              setPromotingInboxNote(null);
+              setPromotePrefill(null);
               setDrillEditorOpen(true);
             }}
             onEditDrill={(drill) => {
               setEditingDrill(drill);
-              setPromotingInboxNote(null);
+              setPromotePrefill(null);
               setDrillEditorOpen(true);
             }}
             onDeleteDrill={handleDeleteDrill}
@@ -620,6 +588,11 @@ export function App() {
           <RoutinesView
             routines={routines}
             drills={drills}
+            missingXianyuRoutine={missingXianyuRoutine}
+            syncingRoutines={syncingRoutines}
+            onSyncMissingRoutines={
+              isFirebaseConfigured ? handleSyncMissingRoutines : undefined
+            }
             onCreateRoutine={() => {
               setEditingRoutine(null);
               setRoutineEditorOpen(true);
@@ -629,11 +602,11 @@ export function App() {
               setRoutineEditorOpen(true);
             }}
             onDeleteRoutine={handleDeleteRoutine}
-            onUpdateRoutine={(r) => handleSaveRoutine(r)}
             onToggleDrillFocus={handleToggleDrillFocus}
+            onAddDrillToRoutine={(drill) => setAddingDrillToRoutine(drill)}
             onEditDrill={(drill) => {
               setEditingDrill(drill);
-              setPromotingInboxNote(null);
+              setPromotePrefill(null);
               setDrillEditorOpen(true);
             }}
           />
@@ -641,22 +614,34 @@ export function App() {
 
         {activeTab === 'inbox' && (
           <InboxView
-            notes={inbox}
-            drills={drills}
-            missingNotionInboxCount={missingNotionInboxCount}
-            importingInbox={importingInbox}
-            onImportNotionInbox={
-              isFirebaseConfigured ? handleImportNotionInboxOnly : undefined
+            scratchpad={scratchpad}
+            needsScratchpadMigration={needsScratchpadMigration}
+            migratingScratchpad={migratingScratchpad}
+            onMigrateScratchpad={
+              isFirebaseConfigured ? handleMigrateScratchpad : undefined
             }
-            onAddNote={handleAddInboxNote}
-            onUpdateNote={handleUpdateInboxNote}
-            onDeleteNote={handleDeleteInboxNote}
-            onPromoteToNewDrill={(note) => {
+            drills={drills}
+            onSaveScratchpadContent={handleSaveScratchpadContent}
+            onPromoteSnippetToNewDrill={(title, body) => {
+              const parsed = parseShareText(`${title}\n${body}`);
               setEditingDrill(null);
-              setPromotingInboxNote(note);
+              setPromotePrefill({
+                title: title.slice(0, 120),
+                notes: body,
+                videoLinks: parsed.url
+                  ? [
+                      {
+                        id: createId('vid'),
+                        title: parsed.title || title || '参考视频',
+                        url: parsed.url,
+                        timestamp: parsed.timestamp,
+                      },
+                    ]
+                  : [],
+              });
               setDrillEditorOpen(true);
             }}
-            onAppendToDrill={handleAppendInboxToDrill}
+            onAppendSnippetToDrill={handleAppendSnippetToDrill}
           />
         )}
       </main>
@@ -690,18 +675,11 @@ export function App() {
           <button
             type="button"
             onClick={() => setActiveTab('inbox')}
-            className={`relative flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition ${
+            className={`flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition ${
               activeTab === 'inbox' ? 'text-[#C86D2D]' : 'text-[#5E5D59]'
             }`}
           >
-            <span className="relative">
-              <Inbox className="h-5 w-5" />
-              {activeInboxCount > 0 && (
-                <span className="absolute -right-2.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C86D2D] px-1 font-mono text-[9.5px] font-bold text-white">
-                  {activeInboxCount}
-                </span>
-              )}
-            </span>
+            <Inbox className="h-5 w-5" />
             <span>随手记</span>
           </button>
         </div>
@@ -711,12 +689,12 @@ export function App() {
       {drillEditorOpen && (
         <DrillEditorModal
           initialDrill={editingDrill}
-          prefill={promotePrefill}
+          prefill={promotePrefill ?? undefined}
           onSave={handleSaveDrill}
           onClose={() => {
             setDrillEditorOpen(false);
             setEditingDrill(null);
-            setPromotingInboxNote(null);
+            setPromotePrefill(null);
           }}
         />
       )}
@@ -778,6 +756,9 @@ export function App() {
                     <div className="font-bold text-[#141413]">
                       云端模式（免登录 Firestore 实时同步）
                     </div>
+                    <div className="mt-1">
+                      初始数据只需导入一次即永久保存在云端，手机和电脑自动实时同步。
+                    </div>
                     <div className="mt-1 font-mono text-[11px] text-[#8C8A83]">
                       Project: {firebaseProjectId}
                     </div>
@@ -804,8 +785,8 @@ export function App() {
                   >
                     <Sparkles className="h-4 w-4" />
                     {importingSeed
-                      ? '正在补齐导入…'
-                      : '补齐导入 Notion 数据（动作 / 课表 / 67 条随手记）'}
+                      ? '正在同步…'
+                      : '补齐同步 Notion 数据（动作 / 双课表 / 单块随手记）'}
                   </button>
                 )}
 

@@ -413,10 +413,16 @@ export function DrillsView({
         </div>
       )}
 
-      {/* Mobile Detail Sheet (< lg) */}
+      {/* Mobile Detail Sheet (< lg) with pinned top close bar */}
       {mobileDetailOpen && activeDrill && (
-        <div className="fixed inset-0 z-40 flex items-end bg-[#141413]/45 backdrop-blur-[2px] lg:hidden">
-          <div className="court-scroll max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl bg-white shadow-2xl safe-pb">
+        <div
+          className="fixed inset-0 z-40 flex items-end bg-[#141413]/45 backdrop-blur-[2px] lg:hidden"
+          onClick={() => setMobileDetailOpen(false)}
+        >
+          <div
+            className="flex h-[90dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             <DrillDetailPanel
               key={activeDrill.id}
               drill={activeDrill}

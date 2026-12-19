@@ -112,7 +112,7 @@ export function sanitizeInboxNote(note: InboxNote): InboxNote {
 
   return {
     id: String(note.id).slice(0, 64),
-    content: String(note.content || '').trim().slice(0, 4000) || '（空白随手记）',
+    content: String(note.content || '').trim().slice(0, 40_000) || '（空白随手记）',
     suggestedTag,
     videoUrl,
     videoTitle,
@@ -284,19 +284,64 @@ async function writeChunked<T>(
   }
 }
 
-export async function importNotionInboxToCloud(
-  existingInboxIds: Set<string>
+export const SCRATCHPAD_ID = 'inbox-scratchpad';
+
+export async function syncUnifiedInboxScratchpad(
+  existingNotes: InboxNote[]
+): Promise<InboxNote> {
+  const db = getDb();
+  const seedPad = sanitizeInboxNote(SEED_INBOX[0]);
+  const existingPad = existingNotes.find((n) => n.id === SCRATCHPAD_ID);
+
+  // Preserve any custom notes the user manually typed (exclude old auto-seeded ids)
+  const customNotes = existingNotes.filter(
+    (n) =>
+      n.id !== SCRATCHPAD_ID &&
+      !n.id.startsWith('inbox-notion-') &&
+      !n.id.startsWith('inbox-sample-') &&
+      !n.archived
+  );
+
+  const customPrefix = customNotes
+    .map((n) => (n.videoUrl ? `${n.content} ${n.videoUrl}` : n.content))
+    .join('\n');
+
+  const baseContent = existingPad ? existingPad.content : seedPad.content;
+  const mergedContent = customPrefix
+    ? `${customPrefix}\n${baseContent}`
+    : baseContent;
+
+  const now = new Date().toISOString();
+  const unified = sanitizeInboxNote({
+    ...seedPad,
+    content: mergedContent,
+    createdAt: existingPad?.createdAt ?? seedPad.createdAt,
+    updatedAt: now,
+  });
+
+  if (db && isFirebaseConfigured) {
+    await setDoc(doc(db, 'inbox', unified.id), unified);
+    // Clean up legacy split docs so cloud Inbox becomes ONE clean unified block
+    const toDelete = existingNotes.filter((n) => n.id !== SCRATCHPAD_ID);
+    await writeChunked(toDelete, 6, (n) => deleteDoc(doc(db, 'inbox', n.id)));
+  }
+
+  return unified;
+}
+
+export async function syncMissingRoutinesToCloud(
+  existingRoutineIds: Set<string>
 ): Promise<number> {
   const db = getDb();
   if (!db || !isFirebaseConfigured) return 0;
 
-  const missing = SEED_INBOX.map(sanitizeInboxNote).filter(
-    (n) => !existingInboxIds.has(n.id)
+  const missing = SEED_ROUTINES.map(sanitizeRoutine).filter(
+    (r) => !existingRoutineIds.has(r.id)
   );
   if (missing.length === 0) return 0;
 
-  await writeChunked(missing, 6, (note) =>
-    setDoc(doc(db, 'inbox', note.id), note)
+  await writeChunked(missing, 4, (r) =>
+    setDoc(doc(db, 'routines', r.id), r)
   );
   return missing.length;
 }
@@ -331,7 +376,7 @@ export async function importNotionSeedToCloud(
   await writeChunked(missingRoutines, 4, (r) =>
     setDoc(doc(db, 'routines', r.id), r)
   );
-  await writeChunked(missingInbox, 6, (n) =>
+  await writeChunked(missingInbox, 4, (n) =>
     setDoc(doc(db, 'inbox', n.id), n)
   );
 
