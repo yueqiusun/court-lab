@@ -7,7 +7,6 @@ import {
   Download,
   Inbox,
   Plus,
-  Sparkles,
   X,
 } from 'lucide-react';
 import type {
@@ -869,7 +868,7 @@ export function App() {
                       云端模式（免登录 Firestore 实时同步）
                     </div>
                     <div className="mt-1">
-                      初始数据只需导入一次即永久保存在云端，手机和电脑自动实时同步。
+                      所有动作、课表与随手记均实时保存在云端，手机和电脑自动同步。
                     </div>
                     <div className="mt-1 font-mono text-[11px] text-[#8C8A83]">
                       Project: {firebaseProjectId}
@@ -888,31 +887,6 @@ export function App() {
               </div>
 
               <div className="space-y-2">
-                {isFirebaseConfigured && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (
-                        !window.confirm(
-                          '只会补回云端缺失的 Notion 初始动作 / 课表（包括你手动删掉的），不会改动已有内容。继续吗？'
-                        )
-                      ) {
-                        return;
-                      }
-                      void handleImportSeedToCloud();
-                    }}
-                    disabled={importingSeed || !cloudReady}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C86D2D] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#A9571F] disabled:opacity-50"
-                  >
-                    <Sparkles className="h-4 w-4" />
-                    {importingSeed
-                      ? '正在同步…'
-                      : !cloudReady
-                        ? '连接云端后可补齐 Notion 数据'
-                        : '补齐同步 Notion 数据（动作 / 双课表 / 单块随手记）'}
-                  </button>
-                )}
-
                 <button
                   type="button"
                   onClick={handleExportJson}
