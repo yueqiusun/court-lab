@@ -42,8 +42,10 @@ import { RoutineEditorModal } from './components/RoutineEditorModal';
 import { InboxView } from './components/InboxView';
 import { AddToRoutineModal } from './components/AddToRoutineModal';
 import { useEscapeKey } from './lib/useEscapeKey';
+import { useVersionCheck } from './lib/useVersionCheck';
 
 export function App() {
+  const updateAvailable = useVersionCheck();
   const [activeTab, setActiveTab] = useState<ActiveTab>('drills');
   const [drills, setDrills] = useState<Drill[]>([]);
   const [routines, setRoutines] = useState<Routine[]>([]);
@@ -518,8 +520,10 @@ export function App() {
     const a = document.createElement('a');
     a.href = url;
     a.download = `court-lab-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
     showToast('已导出 JSON 备份');
   };
 
@@ -663,6 +667,16 @@ export function App() {
         >
           Firestore 同步异常：{syncStatus.message}（请确认已在 Firebase 控制台发布新版 firestore.rules）
         </div>
+      )}
+
+      {updateAvailable && (
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="block w-full border-b border-[#E9C9AE] bg-[#F7EAE0] px-4 py-2.5 text-center text-xs font-semibold text-[#A9571F]"
+        >
+          有新版本 · 点这里刷新
+        </button>
       )}
 
       {/* Active View */}

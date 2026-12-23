@@ -337,6 +337,11 @@ export function InboxView({
     parseToEditableTree(remoteContent)
   );
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
+  // Child effects (AutoGrowInput focus) run before this parent effect, so the target
+  // has already been focused; clear it so later remounts don't re-focus it.
+  useEffect(() => {
+    if (focusNodeId) setFocusNodeId(null);
+  }, [focusNodeId]);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const lastSerializedRef = useRef<string>(remoteContent);
   const isDirtyRef = useRef<boolean>(false);
@@ -569,10 +574,16 @@ export function InboxView({
 
   const renderEditableNodes = (
     list: EditableNode[],
-    depth = 0
+    depth = 0,
+    forceShow = false
   ): ReactNode => {
-    return list.map((node) => {
-      if (qLower && node.type !== 'heading' && !nodeMatchesQuery(node, qLower)) {
+    return list.map((node, index) => {
+      if (
+        qLower &&
+        !forceShow &&
+        node.type !== 'heading' &&
+        !nodeMatchesQuery(node, qLower)
+      ) {
         return null;
       }
 
@@ -723,7 +734,18 @@ export function InboxView({
                   type="button"
                   title="删除此折叠块"
                   aria-label="删除折叠块"
-                  onClick={() => commitTree(deleteNodeById(nodes, node.id), true)}
+                  onClick={() => {
+                    const body = collectRawBody(node.children).trim();
+                    if (
+                      body &&
+                      !window.confirm(
+                        `删除折叠块「${node.title || '未命名'}」及其全部内容？`
+                      )
+                    ) {
+                      return;
+                    }
+                    commitTree(deleteNodeById(nodes, node.id), true);
+                  }}
                   className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[#8C8A83] hover:bg-red-50 hover:text-red-600"
                 >
                   <Trash2 className="h-3 w-3" />
@@ -733,7 +755,12 @@ export function InboxView({
 
             {isOpen && (
               <div className="ml-3.5 border-l-2 border-[#ECE9E1] pl-3 pt-0.5 pb-1">
-                {renderEditableNodes(node.children, depth + 1)}
+                {renderEditableNodes(
+                  node.children,
+                  depth + 1,
+                  forceShow ||
+                    (qLower.length > 0 && node.title.toLowerCase().includes(qLower))
+                )}
                 <div className="mt-1 flex items-center gap-2 pl-1">
                   <button
                     type="button"
@@ -809,7 +836,9 @@ export function InboxView({
                 setFocusNodeId(newId);
               } else if (e.key === 'Backspace' && node.text === '') {
                 e.preventDefault();
+                const prev = index > 0 ? list[index - 1] : null;
                 commitTree(deleteNodeById(nodes, node.id), true);
+                if (prev && prev.type !== 'heading') setFocusNodeId(prev.id);
               }
             }}
             placeholder="输入笔记（回车新增下一行）…"
