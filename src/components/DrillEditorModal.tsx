@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Flame, ImagePlus, Link2, Plus, Trash2, X } from 'lucide-react';
 import {
   DRILL_TAGS,
@@ -12,6 +12,7 @@ import {
 import { createId, isValidHttpUrl, parseShareText } from '../lib/parsers';
 import { compressImageToDataUrl } from '../lib/imageCompression';
 import { useEscapeKey } from '../lib/useEscapeKey';
+import { useBodyScrollLock } from '../lib/useBodyScrollLock';
 
 interface DrillEditorModalProps {
   initialDrill?: Drill | null;
@@ -31,7 +32,7 @@ export function DrillEditorModal({
   onSave,
   onClose,
 }: DrillEditorModalProps) {
-  useEscapeKey(onClose);
+  useBodyScrollLock(true);
   const isEditing = Boolean(initialDrill);
 
   const [title, setTitle] = useState(initialDrill?.title ?? prefill?.title ?? '');
@@ -63,6 +64,45 @@ export function DrillEditorModal({
   const [imageError, setImageError] = useState('');
   const [compressing, setCompressing] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const initialSnapshotRef = useRef<string | null>(null);
+  const currentSnapshot = useMemo(
+    () =>
+      JSON.stringify({
+        title,
+        tags,
+        isFocus,
+        notes,
+        recallCards,
+        videoLinks,
+        images,
+        notionUrl,
+      }),
+    [title, tags, isFocus, notes, recallCards, videoLinks, images, notionUrl]
+  );
+  if (initialSnapshotRef.current === null) {
+    initialSnapshotRef.current = currentSnapshot;
+  }
+
+  const isDirty =
+    currentSnapshot !== initialSnapshotRef.current ||
+    Boolean(
+      newQ.trim() ||
+        newA.trim() ||
+        rawVideoInput.trim() ||
+        videoTitleInput.trim() ||
+        videoTsInput.trim()
+    );
+
+  const handleAttemptClose = () => {
+    if (saving) return;
+    if (isDirty && !window.confirm('有未保存的修改，确定放弃并关闭吗？')) {
+      return;
+    }
+    onClose();
+  };
+
+  useEscapeKey(handleAttemptClose);
 
   const toggleTag = (tag: DrillTag) => {
     setTags((prev) =>
@@ -188,7 +228,7 @@ export function DrillEditorModal({
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleAttemptClose}
             aria-label="关闭弹窗"
             className="flex h-8 w-8 items-center justify-center rounded-lg text-[#5E5D59] hover:bg-[#EFECE5] hover:text-[#141413]"
           >
@@ -556,7 +596,7 @@ export function DrillEditorModal({
           <div className="sticky bottom-0 -mx-5 -mb-5 flex items-center justify-end gap-2.5 border-t border-[#E5E2D9] bg-white px-5 py-3.5 safe-pb">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleAttemptClose}
               className="rounded-xl border border-[#E5E2D9] bg-white px-4 py-2 text-sm font-semibold text-[#5E5D59] hover:bg-[#F6F5F1]"
             >
               取消

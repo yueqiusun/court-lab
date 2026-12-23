@@ -4,6 +4,7 @@ import {
   Film,
   Flame,
   HelpCircle,
+  Layers,
   ListPlus,
   Play,
   Plus,
@@ -14,7 +15,9 @@ import {
 import { DRILL_TAGS, TAG_LABELS, type Drill, type DrillTag } from '../types';
 import { getDrillThumbnail } from '../lib/drillThumbnails';
 import { useEscapeKey } from '../lib/useEscapeKey';
+import { useBodyScrollLock } from '../lib/useBodyScrollLock';
 import { DrillDetailPanel } from './DrillDetailPanel';
+import { RecallReviewModal } from './RecallReviewModal';
 
 interface DrillsViewProps {
   drills: Drill[];
@@ -48,8 +51,15 @@ export function DrillsView({
   const [activeTag, setActiveTag] = useState<DrillTag | 'ALL'>('ALL');
   const [focusOnly, setFocusOnly] = useState(false);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   useEscapeKey(() => setMobileDetailOpen(false), mobileDetailOpen);
+  useBodyScrollLock(mobileDetailOpen);
+
+  const totalRecallCards = useMemo(
+    () => drills.reduce((sum, d) => sum + d.recallCards.length, 0),
+    [drills]
+  );
 
   const tagCounts = useMemo(() => {
     const counts: Record<string, number> = { ALL: 0, FOCUS: 0 };
@@ -277,6 +287,19 @@ export function DrillsView({
             </span>
           </button>
 
+          {/* Recall Card Review Button */}
+          {totalRecallCards > 0 && (
+            <button
+              type="button"
+              onClick={() => setReviewOpen(true)}
+              title="从 FOCUS / 全部动作抽卡自测"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#E5E2D9] bg-white px-3 text-xs font-bold text-[#141413] transition hover:border-[#C86D2D]/60 hover:bg-[#FCFBF8] hover:text-[#A9571F]"
+            >
+              <Layers className="h-3.5 w-3.5 text-[#C86D2D]" />
+              <span>抽卡复习</span>
+            </button>
+          )}
+
           {/* Add Drill */}
           <button
             type="button"
@@ -465,6 +488,19 @@ export function DrillsView({
             />
           </div>
         </div>
+      )}
+      {/* Recall Card Review Mode */}
+      {reviewOpen && (
+        <RecallReviewModal
+          drills={drills}
+          onOpenDrill={(drill) => {
+            onSelectDrill(drill.id);
+            if (window.innerWidth < 1024) {
+              setMobileDetailOpen(true);
+            }
+          }}
+          onClose={() => setReviewOpen(false)}
+        />
       )}
     </div>
   );

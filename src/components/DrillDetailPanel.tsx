@@ -5,20 +5,20 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
-  FileText,
   Film,
   Flame,
   ListPlus,
   Pencil,
-  Play,
   Trash2,
   X,
 } from 'lucide-react';
 import type { Drill } from '../types';
 import { TAG_LABELS } from '../types';
-import { formatShortDate, getVideoPlatformLabel, isPdfUrl } from '../lib/parsers';
+import { formatShortDate, isPdfUrl } from '../lib/parsers';
 import { getDrillThumbnail } from '../lib/drillThumbnails';
 import { useEscapeKey } from '../lib/useEscapeKey';
+import { useBodyScrollLock } from '../lib/useBodyScrollLock';
+import { VideoLinkCard } from './VideoSourceIcon';
 
 interface DrillDetailPanelProps {
   drill: Drill;
@@ -30,7 +30,7 @@ interface DrillDetailPanelProps {
   compactHeader?: boolean;
 }
 
-function renderHighlightedQuestion(text: string): ReactNode {
+export function renderHighlightedQuestion(text: string): ReactNode {
   const parts = text.split(/(\[\]|【】|\[[^\]]{0,12}\]|【[^】]{0,12}】)/g);
   return parts.map((part, idx) => {
     if (/^(\[\]|【】|\[[^\]]{0,12}\]|【[^】]{0,12}】)$/.test(part)) {
@@ -61,7 +61,7 @@ function renderInlineBold(text: string): ReactNode {
   });
 }
 
-function FormattedNotes({ notes }: { notes: string }) {
+export function FormattedNotes({ notes }: { notes: string }) {
   const lines = notes.split('\n');
   return (
     <div className="space-y-1.5 text-[14.5px] leading-[1.7] text-[#2A2926]">
@@ -151,6 +151,7 @@ export function DrillDetailPanel({
   useEscapeKey(() => setLightboxUrl(null), Boolean(lightboxUrl), {
     capture: true,
   });
+  useBodyScrollLock(Boolean(lightboxUrl));
 
   const thumbUrl = getDrillThumbnail(drill);
 
@@ -407,55 +408,9 @@ export function DrillDetailPanel({
                   : '动作视频参考（外链）'}
               </h3>
               <div className="space-y-2">
-                {drill.videoLinks.map((vid) => {
-                  const pdf = isPdfUrl(vid.url);
-                  return (
-                    <a
-                      key={vid.id}
-                      href={vid.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group flex items-center justify-between gap-3 rounded-xl border border-[#E5E2D9] bg-white px-4 py-3 transition hover:border-[#C86D2D]/45 hover:bg-[#FCFBF8]"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition ${
-                            pdf
-                              ? 'bg-[#141413] text-[#F6F5F1] group-hover:bg-[#C86D2D] group-hover:text-white'
-                              : 'bg-[#F7EAE0] text-[#C86D2D] group-hover:bg-[#C86D2D] group-hover:text-white'
-                          }`}
-                        >
-                          {pdf ? (
-                            <FileText className="h-4 w-4" />
-                          ) : (
-                            <Play className="h-4 w-4 fill-current" />
-                          )}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="truncate text-[14px] font-semibold text-[#141413]">
-                            {vid.title || vid.url}
-                          </div>
-                          <div className="mt-0.5 flex items-center gap-2 text-xs text-[#8C8A83]">
-                            <span className="font-medium text-[#5E5D59]">
-                              {getVideoPlatformLabel(vid.url)}
-                            </span>
-                            {pdf && (
-                              <span className="rounded bg-[#F7EAE0] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#A9571F]">
-                                直接阅读
-                              </span>
-                            )}
-                            {vid.timestamp && (
-                              <span className="rounded bg-[#EFECE5] px-1.5 py-0.5 font-mono text-[11px] text-[#141413]">
-                                @{vid.timestamp}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                      <ExternalLink className="h-4 w-4 shrink-0 text-[#8C8A83] transition group-hover:text-[#C86D2D]" />
-                    </a>
-                  );
-                })}
+                {drill.videoLinks.map((vid) => (
+                  <VideoLinkCard key={vid.id} vid={vid} />
+                ))}
               </div>
             </section>
           )}

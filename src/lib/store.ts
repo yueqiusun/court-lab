@@ -6,7 +6,7 @@ import {
   setDoc,
 } from 'firebase/firestore';
 import { getDb, isFirebaseConfigured } from './firebase';
-import { isValidDrillTag, isValidHttpUrl } from './parsers';
+import { createId, isValidDrillTag, isValidHttpUrl } from './parsers';
 import { SEED_DRILLS, SEED_INBOX, SEED_ROUTINES } from '../data/seedData';
 import type { Drill, InboxNote, Routine } from '../types';
 
@@ -402,5 +402,222 @@ export async function importNotionSeedToCloud(
     addedDrills: missingDrills.length,
     addedRoutines: missingRoutines.length,
     addedInbox: missingInbox.length,
+  };
+}
+
+const VALID_DOC_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const VALID_ISO_DATE_RE =
+  /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.\d{1,6})?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])?$/;
+
+function normalizeDocId(raw: unknown, prefix: string): string {
+  const s = typeof raw === 'string' ? raw.trim().slice(0, 64) : '';
+  return VALID_DOC_ID_RE.test(s) ? s : createId(prefix);
+}
+
+function normalizeIsoDate(raw: unknown, fallback: string): string {
+  const s = typeof raw === 'string' ? raw.trim().slice(0, 40) : '';
+  return VALID_ISO_DATE_RE.test(s) ? s : fallback;
+}
+
+export interface ParsedBackup {
+  exportedAt: string;
+  drills: Drill[];
+  routines: Routine[];
+  inbox: InboxNote[];
+}
+
+export function parseBackupPayload(rawText: string): ParsedBackup {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    throw new Error('JSON 格式无效，请选择 Court Lab 导出的备份文件');
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('备份文件结构无效');
+  }
+
+  const obj = parsed as Record<string, unknown>;
+  const hasAnyCollection =
+    Array.isArray(obj.drills) ||
+    Array.isArray(obj.routines) ||
+    Array.isArray(obj.inbox);
+  if (!hasAnyCollection) {
+    throw new Error('备份文件中未找到 drills / routines / inbox 数据');
+  }
+
+  const now = new Date().toISOString();
+
+  const rawDrills = Array.isArray(obj.drills) ? obj.drills : [];
+  const drills: Drill[] = rawDrills
+    .filter((d): d is Record<string, unknown> => Boolean(d && typeof d === 'object'))
+    .map((d) =>
+      sanitizeDrill({
+        id: normalizeDocId(d.id, 'drill'),
+        title: typeof d.title === 'string' ? d.title : '未命名动作',
+        tags: Array.isArray(d.tags) ? (d.tags as Drill['tags']) : [],
+        isFocus: Boolean(d.isFocus),
+        notes: typeof d.notes === 'string' ? d.notes : '',
+        recallCards: Array.isArray(d.recallCards)
+          ? (d.recallCards as Drill['recallCards'])
+          : [],
+        videoLinks: Array.isArray(d.videoLinks)
+          ? (d.videoLinks as Drill['videoLinks'])
+          : [],
+        images: Array.isArray(d.images) ? (d.images as Drill['images']) : [],
+        notionUrl: typeof d.notionUrl === 'string' ? d.notionUrl : '',
+        hasNotionMedia: Boolean(d.hasNotionMedia),
+        createdAt: normalizeIsoDate(d.createdAt, now),
+        updatedAt: normalizeIsoDate(d.updatedAt, now),
+      })
+    );
+
+  const rawRoutines = Array.isArray(obj.routines) ? obj.routines : [];
+  const routines: Routine[] = rawRoutines
+    .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'))
+    .map((r) => {
+      const itemsRaw = Array.isArray(r.items) ? r.items : [];
+      const cleanedItems = itemsRaw
+        .filter((it): it is Record<string, unknown> => Boolean(it && typeof it === 'object'))
+        .map((it) => {
+          const rawDrillId = typeof it.drillId === 'string' ? it.drillId.trim() : '';
+          return {
+            id: normalizeDocId(it.id, 'ri'),
+            section: typeof it.section === 'string' ? it.section : '',
+            title: typeof it.title === 'string' ? it.title : '',
+            cue: typeof it.cue === 'string' ? it.cue : '',
+            drillId: VALID_DOC_ID_RE.test(rawDrillId) ? rawDrillId : '',
+            done: Boolean(it.done),
+          };
+        });
+
+      const rawLastTrained =
+        typeof r.lastTrainedAt === 'string' ? r.lastTrainedAt.trim() : '';
+      return sanitizeRoutine({
+        id: normalizeDocId(r.id, 'routine'),
+        title: typeof r.title === 'string' ? r.title : '未命名课表',
+        description: typeof r.description === 'string' ? r.description : '',
+        items: cleanedItems,
+        lastTrainedAt: VALID_ISO_DATE_RE.test(rawLastTrained) ? rawLastTrained : '',
+        createdAt: normalizeIsoDate(r.createdAt, now),
+        updatedAt: normalizeIsoDate(r.updatedAt, now),
+      });
+    });
+
+  const rawInbox = Array.isArray(obj.inbox) ? obj.inbox : [];
+  const inbox: InboxNote[] = rawInbox
+    .filter((n): n is Record<string, unknown> => Boolean(n && typeof n === 'object'))
+    .map((n) =>
+      sanitizeInboxNote({
+        id: normalizeDocId(n.id, 'inbox'),
+        content: typeof n.content === 'string' ? n.content : '',
+        suggestedTag: typeof n.suggestedTag === 'string' ? n.suggestedTag : '',
+        videoUrl: typeof n.videoUrl === 'string' ? n.videoUrl : '',
+        videoTitle: typeof n.videoTitle === 'string' ? n.videoTitle : '',
+        archived: Boolean(n.archived),
+        createdAt: normalizeIsoDate(n.createdAt, now),
+        updatedAt: normalizeIsoDate(n.updatedAt, now),
+      })
+    );
+
+  if (drills.length === 0 && routines.length === 0 && inbox.length === 0) {
+    throw new Error('备份文件中没有可恢复的有效记录');
+  }
+
+  return {
+    exportedAt: typeof obj.exportedAt === 'string' ? obj.exportedAt : '',
+    drills,
+    routines,
+    inbox,
+  };
+}
+
+/**
+ * Restores backup records via upsert (merge by ID). Preserves existing `createdAt` on
+ * documents that already exist so Firestore's immutable `createdAt` update rule succeeds.
+ */
+export async function restoreBackupData(
+  backup: ParsedBackup,
+  existing: {
+    drills: Drill[];
+    routines: Routine[];
+    inbox: InboxNote[];
+  }
+): Promise<{
+  drills: Drill[];
+  routines: Routine[];
+  inbox: InboxNote[];
+}> {
+  const now = new Date().toISOString();
+  const existingDrillMap = new Map(existing.drills.map((d) => [d.id, d]));
+  const existingRoutineMap = new Map(existing.routines.map((r) => [r.id, r]));
+  const existingInboxMap = new Map(existing.inbox.map((n) => [n.id, n]));
+
+  const drillsToWrite = backup.drills.map((d) => {
+    const prev = existingDrillMap.get(d.id);
+    return sanitizeDrill({
+      ...d,
+      createdAt: prev ? prev.createdAt : d.createdAt,
+      updatedAt: now,
+    });
+  });
+
+  const routinesToWrite = backup.routines.map((r) => {
+    const prev = existingRoutineMap.get(r.id);
+    return sanitizeRoutine({
+      ...r,
+      createdAt: prev ? prev.createdAt : r.createdAt,
+      updatedAt: now,
+    });
+  });
+
+  const inboxToWrite = backup.inbox.map((n) => {
+    const prev = existingInboxMap.get(n.id);
+    return sanitizeInboxNote({
+      ...n,
+      createdAt: prev ? prev.createdAt : n.createdAt,
+      updatedAt: now,
+    });
+  });
+
+  const db = getDb();
+  if (db && isFirebaseConfigured) {
+    await writeChunked(drillsToWrite, 6, (d) =>
+      setDoc(doc(db, 'drills', d.id), d)
+    );
+    await writeChunked(routinesToWrite, 4, (r) =>
+      setDoc(doc(db, 'routines', r.id), r)
+    );
+    await writeChunked(inboxToWrite, 4, (n) =>
+      setDoc(doc(db, 'inbox', n.id), n)
+    );
+  }
+
+  for (const d of drillsToWrite) existingDrillMap.set(d.id, d);
+  for (const r of routinesToWrite) existingRoutineMap.set(r.id, r);
+  for (const n of inboxToWrite) existingInboxMap.set(n.id, n);
+
+  const mergedDrills = Array.from(existingDrillMap.values()).sort((a, b) => {
+    if (a.isFocus !== b.isFocus) return a.isFocus ? -1 : 1;
+    return b.updatedAt.localeCompare(a.updatedAt);
+  });
+  const mergedRoutines = Array.from(existingRoutineMap.values());
+  const mergedInbox = Array.from(existingInboxMap.values()).sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt)
+  );
+
+  if (!isFirebaseConfigured) {
+    saveLocalSnapshot({
+      drills: mergedDrills,
+      routines: mergedRoutines,
+      inbox: mergedInbox,
+    });
+  }
+
+  return {
+    drills: mergedDrills,
+    routines: mergedRoutines,
+    inbox: mergedInbox,
   };
 }

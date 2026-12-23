@@ -17,15 +17,18 @@ import {
   EyeOff,
   FolderPlus,
   Plus,
+  Redo2,
   Search,
   Send,
   Sparkles,
   Trash2,
+  Undo2,
   X,
 } from 'lucide-react';
-import type { Drill, InboxNote } from '../types';
-import { createId } from '../lib/parsers';
+import { TAG_LABELS, type Drill, type DrillTag, type InboxNote } from '../types';
+import { createId, inferTagFromHeading } from '../lib/parsers';
 import { useEscapeKey } from '../lib/useEscapeKey';
+import { useBodyScrollLock } from '../lib/useBodyScrollLock';
 
 interface InboxViewProps {
   scratchpad: InboxNote | null;
@@ -38,7 +41,11 @@ interface InboxViewProps {
     content: string,
     options?: { silent?: boolean }
   ) => Promise<void> | void;
-  onPromoteSnippetToNewDrill: (title: string, body: string) => void;
+  onPromoteSnippetToNewDrill: (
+    title: string,
+    body: string,
+    suggestedTag?: DrillTag
+  ) => void;
   onAppendSnippetToDrill: (
     title: string,
     body: string,
@@ -349,6 +356,16 @@ export function InboxView({
   const onSaveRef = useRef(onSaveScratchpadContent);
   onSaveRef.current = onSaveScratchpadContent;
 
+  // Undo / Redo history (keeps at least 30 steps; coalesces rapid typing on the same node)
+  const MAX_HISTORY_STEPS = 30;
+  const undoStackRef = useRef<string[]>([]);
+  const redoStackRef = useRef<string[]>([]);
+  const lastEditGroupRef = useRef<{ nodeId: string | null; at: number }>({
+    nodeId: null,
+    at: 0,
+  });
+  const [historyCounts, setHistoryCounts] = useState({ undo: 0, redo: 0 });
+
   // Sync incoming remote changes (e.g., from another device or initial cloud load)
   useEffect(() => {
     if (remoteContent !== lastSerializedRef.current) {
@@ -384,10 +401,37 @@ export function InboxView({
   }, [flushSave, nodes]);
 
   const commitTree = useCallback(
-    (nextNodes: EditableNode[], immediate = false) => {
+    (
+      nextNodes: EditableNode[],
+      immediate = false,
+      options?: { editNodeId?: string; skipHistory?: boolean }
+    ) => {
       setNodes(nextNodes);
+      const prevSerialized = lastSerializedRef.current;
       const serialized = serializeTree(nextNodes).trim() || '（随手记）';
-      if (serialized === lastSerializedRef.current) return;
+      if (serialized === prevSerialized) return;
+
+      if (!options?.skipHistory) {
+        const now = Date.now();
+        const isSameTypingBurst =
+          Boolean(options?.editNodeId) &&
+          lastEditGroupRef.current.nodeId === options?.editNodeId &&
+          now - lastEditGroupRef.current.at < 1200;
+
+        if (!isSameTypingBurst) {
+          const nextUndo = [...undoStackRef.current, prevSerialized].slice(
+            -MAX_HISTORY_STEPS
+          );
+          undoStackRef.current = nextUndo;
+          redoStackRef.current = [];
+          setHistoryCounts({ undo: nextUndo.length, redo: 0 });
+        }
+        lastEditGroupRef.current = {
+          nodeId: options?.editNodeId ?? null,
+          at: now,
+        };
+      }
+
       lastSerializedRef.current = serialized;
       isDirtyRef.current = true;
       setSaveState('saving');
@@ -407,6 +451,36 @@ export function InboxView({
     },
     [flushSave]
   );
+
+  const handleUndo = useCallback(() => {
+    if (undoStackRef.current.length === 0) return;
+    const prevContent = undoStackRef.current.pop()!;
+    const currentContent = lastSerializedRef.current;
+    redoStackRef.current = [...redoStackRef.current, currentContent].slice(
+      -MAX_HISTORY_STEPS
+    );
+    lastEditGroupRef.current = { nodeId: null, at: 0 };
+    setHistoryCounts({
+      undo: undoStackRef.current.length,
+      redo: redoStackRef.current.length,
+    });
+    commitTree(parseToEditableTree(prevContent), true, { skipHistory: true });
+  }, [commitTree]);
+
+  const handleRedo = useCallback(() => {
+    if (redoStackRef.current.length === 0) return;
+    const nextContent = redoStackRef.current.pop()!;
+    const currentContent = lastSerializedRef.current;
+    undoStackRef.current = [...undoStackRef.current, currentContent].slice(
+      -MAX_HISTORY_STEPS
+    );
+    lastEditGroupRef.current = { nodeId: null, at: 0 };
+    setHistoryCounts({
+      undo: undoStackRef.current.length,
+      redo: redoStackRef.current.length,
+    });
+    commitTree(parseToEditableTree(nextContent), true, { skipHistory: true });
+  }, [commitTree]);
 
   useEffect(() => {
     return () => {
@@ -438,6 +512,7 @@ export function InboxView({
   const [triageSnippet, setTriageSnippet] = useState<{
     title: string;
     body: string;
+    suggestedTag: DrillTag | null;
   } | null>(null);
   const [selectedDrillId, setSelectedDrillId] = useState('');
   const [appendMode, setAppendMode] = useState<'notes' | 'recall'>('recall');
@@ -445,6 +520,34 @@ export function InboxView({
   const [drillFilter, setDrillFilter] = useState('');
 
   useEscapeKey(() => setTriageSnippet(null), Boolean(triageSnippet));
+  useBodyScrollLock(Boolean(triageSnippet));
+
+  // Global Cmd+Z / Ctrl+Z undo & Cmd+Shift+Z / Ctrl+Y redo for the scratchpad tree
+  useEffect(() => {
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.isComposing || rawMode || triageSnippet) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-inbox-ignore-undo="true"]')) return;
+
+      const key = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && key === 'z') {
+        if (!e.shiftKey && undoStackRef.current.length > 0) {
+          e.preventDefault();
+          handleUndo();
+        } else if (e.shiftKey && redoStackRef.current.length > 0) {
+          e.preventDefault();
+          handleRedo();
+        }
+      } else if (e.ctrlKey && !e.metaKey && key === 'y') {
+        if (redoStackRef.current.length > 0) {
+          e.preventDefault();
+          handleRedo();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [rawMode, triageSnippet, handleUndo, handleRedo]);
 
   const headings = useMemo(
     () =>
@@ -529,12 +632,19 @@ export function InboxView({
     }
   };
 
-  const openTriageModal = (title: string, body: string) => {
-    setTriageSnippet({ title, body });
+  const openTriageModal = (
+    title: string,
+    body: string,
+    suggestedTag: DrillTag | null
+  ) => {
+    setTriageSnippet({ title, body, suggestedTag });
     setAppendMode('recall');
     setRecallQuestion(title);
     setDrillFilter('');
-    setSelectedDrillId(drills[0]?.id ?? '');
+    const matchedDrill = suggestedTag
+      ? drills.find((d) => d.tags.includes(suggestedTag))
+      : undefined;
+    setSelectedDrillId(matchedDrill?.id ?? drills[0]?.id ?? '');
   };
 
   const filteredDrills = useMemo(() => {
@@ -543,17 +653,32 @@ export function InboxView({
     return drills.filter(
       (d) =>
         d.title.toLowerCase().includes(q) ||
-        d.tags.some((t) => t.toLowerCase().includes(q))
+        d.tags.some(
+          (t) =>
+            t.toLowerCase().includes(q) ||
+            TAG_LABELS[t].toLowerCase().includes(q)
+        )
     );
   }, [drills, drillFilter]);
 
-  const effectiveSelectedDrillId = useMemo(
-    () =>
-      filteredDrills.some((d) => d.id === selectedDrillId)
-        ? selectedDrillId
-        : (filteredDrills[0]?.id ?? ''),
-    [filteredDrills, selectedDrillId]
-  );
+  const { matchingTagDrills, otherDrills } = useMemo(() => {
+    const tag = triageSnippet?.suggestedTag ?? null;
+    if (!tag) return { matchingTagDrills: [] as Drill[], otherDrills: filteredDrills };
+    const matching: Drill[] = [];
+    const others: Drill[] = [];
+    for (const d of filteredDrills) {
+      if (d.tags.includes(tag)) matching.push(d);
+      else others.push(d);
+    }
+    return { matchingTagDrills: matching, otherDrills: others };
+  }, [filteredDrills, triageSnippet?.suggestedTag]);
+
+  const effectiveSelectedDrillId = useMemo(() => {
+    if (filteredDrills.some((d) => d.id === selectedDrillId)) {
+      return selectedDrillId;
+    }
+    return matchingTagDrills[0]?.id ?? otherDrills[0]?.id ?? '';
+  }, [filteredDrills, matchingTagDrills, otherDrills, selectedDrillId]);
 
   const handleConfirmAppend = async () => {
     if (!triageSnippet || !effectiveSelectedDrillId) return;
@@ -575,9 +700,17 @@ export function InboxView({
   const renderEditableNodes = (
     list: EditableNode[],
     depth = 0,
-    forceShow = false
+    forceShow = false,
+    inheritedTag: DrillTag | null = null
   ): ReactNode => {
+    let activeSectionTag: DrillTag | null = inheritedTag;
+
     return list.map((node, index) => {
+      if (node.type === 'heading' && depth === 0) {
+        activeSectionTag = inferTagFromHeading(node.text);
+      }
+      const sectionTagForNode = activeSectionTag;
+
       if (
         qLower &&
         !forceShow &&
@@ -588,6 +721,7 @@ export function InboxView({
       }
 
       if (node.type === 'heading') {
+        const mappedTag = inferTagFromHeading(node.text);
         return (
           <div
             key={node.id}
@@ -599,12 +733,22 @@ export function InboxView({
               value={node.text}
               autoFocus={focusNodeId === node.id}
               onChange={(val) =>
-                commitTree(updateNodeText(nodes, node.id, val))
+                commitTree(updateNodeText(nodes, node.id, val), false, {
+                  editNodeId: node.id,
+                })
               }
               onBlur={flushIfDirty}
               placeholder="分类标题…"
               className="text-[15.5px] font-bold tracking-tight text-[#141413] placeholder:text-[#8C8A83]"
             />
+            {mappedTag && (
+              <span
+                title={`归类时将自动优先匹配「${TAG_LABELS[mappedTag]}」动作`}
+                className="hidden shrink-0 rounded-md bg-[#F6F5F1] px-1.5 py-0.5 text-[10px] font-semibold text-[#8C8A83] sm:inline-block"
+              >
+                → {TAG_LABELS[mappedTag]}
+              </span>
+            )}
             <div className="flex shrink-0 items-center gap-1 opacity-100 sm:opacity-0 sm:transition sm:group-hover:opacity-100">
               <button
                 type="button"
@@ -675,7 +819,9 @@ export function InboxView({
                   value={node.title}
                   autoFocus={focusNodeId === node.id}
                   onChange={(val) =>
-                    commitTree(updateNodeText(nodes, node.id, val))
+                    commitTree(updateNodeText(nodes, node.id, val), false, {
+                      editNodeId: node.id,
+                    })
                   }
                   onBlur={flushIfDirty}
                   onKeyDown={(e) => {
@@ -703,11 +849,16 @@ export function InboxView({
                   <>
                     <button
                       type="button"
-                      title="归入已有动作"
+                      title={
+                        sectionTagForNode
+                          ? `归入已有动作（默认匹配「${TAG_LABELS[sectionTagForNode]}」）`
+                          : '归入已有动作'
+                      }
                       onClick={() =>
                         openTriageModal(
                           node.title,
-                          collectRawBody(node.children) || node.title
+                          collectRawBody(node.children) || node.title,
+                          sectionTagForNode
                         )
                       }
                       className="inline-flex h-6 items-center gap-0.5 rounded-md border border-[#E5E2D9] bg-white px-1.5 text-[10.5px] font-semibold text-[#5E5D59] hover:border-[#C86D2D] hover:text-[#A9571F]"
@@ -721,7 +872,8 @@ export function InboxView({
                       onClick={() =>
                         onPromoteSnippetToNewDrill(
                           node.title,
-                          collectRawBody(node.children) || node.title
+                          collectRawBody(node.children) || node.title,
+                          sectionTagForNode ?? undefined
                         )
                       }
                       className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-[#E5E2D9] bg-white text-[#5E5D59] hover:border-[#141413] hover:text-[#141413]"
@@ -759,7 +911,8 @@ export function InboxView({
                   node.children,
                   depth + 1,
                   forceShow ||
-                    (qLower.length > 0 && node.title.toLowerCase().includes(qLower))
+                    (qLower.length > 0 && node.title.toLowerCase().includes(qLower)),
+                  sectionTagForNode
                 )}
                 <div className="mt-1 flex items-center gap-2 pl-1">
                   <button
@@ -819,7 +972,9 @@ export function InboxView({
             value={node.text}
             autoFocus={focusNodeId === node.id}
             onChange={(val) =>
-              commitTree(updateNodeText(nodes, node.id, val))
+              commitTree(updateNodeText(nodes, node.id, val), false, {
+                editNodeId: node.id,
+              })
             }
             onBlur={flushIfDirty}
             onKeyDown={(e) => {
@@ -900,6 +1055,7 @@ export function InboxView({
       {/* Quick Append Bar */}
       <form
         onSubmit={handleQuickAdd}
+        data-inbox-ignore-undo="true"
         className="mb-4 overflow-hidden rounded-2xl border border-[#E5E2D9] bg-white shadow-xs"
       >
         <div className="p-4">
@@ -1039,7 +1195,7 @@ export function InboxView({
           <div className="flex flex-wrap items-center gap-1.5">
             {!rawMode && (
               <>
-                <div className="relative w-32 sm:w-40">
+                <div className="relative w-32 sm:w-40" data-inbox-ignore-undo="true">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8C8A83]" />
                   <input
                     type="search"
@@ -1059,6 +1215,30 @@ export function InboxView({
                     </button>
                   )}
                 </div>
+
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  disabled={historyCounts.undo === 0}
+                  title={`撤销（⌘Z / Ctrl+Z，剩余 ${historyCounts.undo} 步）`}
+                  aria-label="撤销"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E5E2D9] bg-white px-2 text-xs font-semibold text-[#5E5D59] transition hover:border-[#C86D2D]/40 hover:text-[#C86D2D] disabled:opacity-35"
+                >
+                  <Undo2 className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">撤销</span>
+                </button>
+
+                {historyCounts.redo > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleRedo}
+                    title="重做（⌘⇧Z / Ctrl+Y）"
+                    aria-label="重做"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E5E2D9] bg-white text-[#5E5D59] transition hover:border-[#C86D2D]/40 hover:text-[#C86D2D]"
+                  >
+                    <Redo2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
 
                 {allToggleIds.length > 0 && (
                   <button
@@ -1170,9 +1350,16 @@ export function InboxView({
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-[#5E5D59]">
-                  选择目标动作
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-[#5E5D59]">
+                    选择目标动作
+                  </label>
+                  {triageSnippet.suggestedTag && matchingTagDrills.length > 0 && (
+                    <span className="rounded-full bg-[#F7EAE0] px-2 py-0.5 text-[10.5px] font-semibold text-[#A9571F]">
+                      已按标题匹配：{TAG_LABELS[triageSnippet.suggestedTag]}
+                    </span>
+                  )}
+                </div>
                 <input
                   type="search"
                   value={drillFilter}
@@ -1185,12 +1372,40 @@ export function InboxView({
                   onChange={(e) => setSelectedDrillId(e.target.value)}
                   className="w-full rounded-xl border border-[#E5E2D9] bg-white px-3 py-2 text-sm text-[#141413] outline-none focus:border-[#C86D2D]"
                 >
-                  {filteredDrills.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.title}
-                      {d.tags.length > 0 ? ` (${d.tags.join('/')})` : ''}
-                    </option>
-                  ))}
+                  {triageSnippet.suggestedTag && matchingTagDrills.length > 0 ? (
+                    <>
+                      <optgroup
+                        label={`同类动作（${TAG_LABELS[triageSnippet.suggestedTag]}）`}
+                      >
+                        {matchingTagDrills.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.isFocus ? '★ ' : ''}
+                            {d.title}
+                            {d.tags.length > 0 ? ` (${d.tags.join('/')})` : ''}
+                          </option>
+                        ))}
+                      </optgroup>
+                      {otherDrills.length > 0 && (
+                        <optgroup label="其他动作">
+                          {otherDrills.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.isFocus ? '★ ' : ''}
+                              {d.title}
+                              {d.tags.length > 0 ? ` (${d.tags.join('/')})` : ''}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                    </>
+                  ) : (
+                    filteredDrills.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.isFocus ? '★ ' : ''}
+                        {d.title}
+                        {d.tags.length > 0 ? ` (${d.tags.join('/')})` : ''}
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
 

@@ -5,6 +5,7 @@ import {
   ExternalLink,
   Link2,
   Pencil,
+  Play,
   Plus,
   Sparkles,
   Trash2,
@@ -12,9 +13,12 @@ import {
 } from 'lucide-react';
 import { TAG_LABELS, type Drill, type Routine } from '../types';
 import { getDrillThumbnail } from '../lib/drillThumbnails';
-import { createId, getVideoPlatformLabel, isPdfUrl } from '../lib/parsers';
+import { createId, getVideoPlatformInfo, isPdfUrl } from '../lib/parsers';
 import { useEscapeKey } from '../lib/useEscapeKey';
+import { useBodyScrollLock } from '../lib/useBodyScrollLock';
 import { DrillDetailPanel } from './DrillDetailPanel';
+import { RoutineTrainingModal } from './RoutineTrainingModal';
+import { VideoSourceIcon } from './VideoSourceIcon';
 
 interface RoutinesViewProps {
   routines: Routine[];
@@ -36,17 +40,17 @@ function renderCueWithLinks(cue: string): ReactNode {
   return parts.map((part, idx) => {
     if (/^https?:\/\/\S+$/.test(part)) {
       const cleanUrl = part.replace(/[.,;!?]+$/, '');
-      const label = isPdfUrl(cleanUrl)
-        ? 'PDF 文档'
-        : `${getVideoPlatformLabel(cleanUrl)} 视频`;
+      const info = getVideoPlatformInfo(cleanUrl);
+      const label = isPdfUrl(cleanUrl) ? 'PDF 文档' : `${info.label} 视频`;
       return (
         <a
           key={idx}
           href={cleanUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="ml-1 inline-flex items-center gap-1 rounded bg-[#F7EAE0] px-1.5 py-0.5 text-[11px] font-semibold text-[#A9571F] hover:bg-[#C86D2D] hover:text-white"
+          className={`ml-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold transition hover:opacity-80 ${info.badgeClass}`}
         >
+          <VideoSourceIcon platform={info.id} className="h-3 w-3" />
           <span>{label}</span>
           <ExternalLink className="h-2.5 w-2.5" />
         </a>
@@ -72,6 +76,7 @@ export function RoutinesView({
 }: RoutinesViewProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [peekDrillId, setPeekDrillId] = useState<string | null>(null);
+  const [trainingStartIndex, setTrainingStartIndex] = useState<number | null>(null);
 
   // Quick Add Item modal state
   const [addItemOpen, setAddItemOpen] = useState(false);
@@ -83,6 +88,7 @@ export function RoutinesView({
 
   useEscapeKey(() => setAddItemOpen(false), addItemOpen);
   useEscapeKey(() => setPeekDrillId(null), Boolean(peekDrillId));
+  useBodyScrollLock(addItemOpen || Boolean(peekDrillId));
 
   const drillMap = useMemo(() => {
     const map = new Map<string, Drill>();
@@ -293,6 +299,16 @@ export function RoutinesView({
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
+                  {activeRoutine.items.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setTrainingStartIndex(0)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#141413] px-3 text-xs font-semibold text-white transition hover:bg-[#2B2B29]"
+                    >
+                      <Play className="h-3.5 w-3.5 fill-current text-[#E8A26F]" />
+                      <span>训练模式</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={openQuickAddModal}
@@ -557,6 +573,15 @@ export function RoutinesView({
             />
           </div>
         </div>
+      )}
+      {/* Full-Screen Court Training Mode */}
+      {trainingStartIndex !== null && activeRoutine && (
+        <RoutineTrainingModal
+          routine={activeRoutine}
+          drillMap={drillMap}
+          initialIndex={trainingStartIndex}
+          onClose={() => setTrainingStartIndex(null)}
+        />
       )}
     </div>
   );

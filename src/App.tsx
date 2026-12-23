@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import {
+  AlertTriangle,
   BookOpen,
   ClipboardList,
   Cloud,
@@ -7,11 +8,13 @@ import {
   Download,
   Inbox,
   Plus,
+  Upload,
   X,
 } from 'lucide-react';
 import type {
   ActiveTab,
   Drill,
+  DrillTag,
   InboxNote,
   Routine,
   SyncStatus,
@@ -21,8 +24,10 @@ import {
   SCRATCHPAD_ID,
   importNotionSeedToCloud,
   loadInitialLocalData,
+  parseBackupPayload,
   removeDrill,
   removeRoutine,
+  restoreBackupData,
   sanitizeDrill,
   sanitizeInboxNote,
   sanitizeRoutine,
@@ -33,6 +38,7 @@ import {
   upsertDrill,
   upsertInboxNote,
   upsertRoutine,
+  type ParsedBackup,
 } from './lib/store';
 import { createId, parseShareText } from './lib/parsers';
 import { DrillsView } from './components/DrillsView';
@@ -42,6 +48,7 @@ import { RoutineEditorModal } from './components/RoutineEditorModal';
 import { InboxView } from './components/InboxView';
 import { AddToRoutineModal } from './components/AddToRoutineModal';
 import { useEscapeKey } from './lib/useEscapeKey';
+import { useBodyScrollLock } from './lib/useBodyScrollLock';
 import { useVersionCheck } from './lib/useVersionCheck';
 
 export function App() {
@@ -103,6 +110,7 @@ export function App() {
   const [promotePrefill, setPromotePrefill] = useState<{
     title: string;
     notes: string;
+    tags?: DrillTag[];
     videoLinks?: Drill['videoLinks'];
   } | null>(null);
 
@@ -111,14 +119,31 @@ export function App() {
   const [addingDrillToRoutine, setAddingDrillToRoutine] =
     useState<Drill | null>(null);
 
+  // Safe drill delete confirmation (detects routine references & supports 1-click unlink)
+  const [deletingDrill, setDeletingDrill] = useState<Drill | null>(null);
+  const [unlinkOnDelete, setUnlinkOnDelete] = useState(true);
+
   const [dataSheetOpen, setDataSheetOpen] = useState(false);
+  const [pendingBackup, setPendingBackup] = useState<ParsedBackup | null>(null);
+  const [backupError, setBackupError] = useState<string | null>(null);
+  const [restoringBackup, setRestoringBackup] = useState(false);
+
   const [importingSeed, setImportingSeed] = useState(false);
   const [migratingScratchpad, setMigratingScratchpad] = useState(false);
   const [syncingRoutines, setSyncingRoutines] = useState(false);
   const [pendingWrites, setPendingWrites] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
 
-  useEscapeKey(() => setDataSheetOpen(false), dataSheetOpen);
+  const closeDataSheet = () => {
+    if (restoringBackup) return;
+    setDataSheetOpen(false);
+    setPendingBackup(null);
+    setBackupError(null);
+  };
+
+  useEscapeKey(closeDataSheet, dataSheetOpen);
+  useEscapeKey(() => setDeletingDrill(null), Boolean(deletingDrill));
+  useBodyScrollLock(dataSheetOpen || Boolean(deletingDrill));
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -231,24 +256,73 @@ export function App() {
   };
 
   const handleDeleteDrill = (drill: Drill) => {
-    if (!window.confirm(`确定删除动作「${drill.title}」吗？删除后无法恢复。`)) {
-      return;
-    }
-    const prevSnapshot = drills;
+    setUnlinkOnDelete(true);
+    setDeletingDrill(drill);
+  };
+
+  const deletingDrillRefs = useMemo(() => {
+    if (!deletingDrill) return [];
+    return routines
+      .map((r) => ({
+        routine: r,
+        count: r.items.filter((it) => it.drillId === deletingDrill.id).length,
+      }))
+      .filter((x) => x.count > 0);
+  }, [deletingDrill, routines]);
+
+  const handleConfirmDeleteDrill = () => {
+    if (!deletingDrill) return;
+    const drill = deletingDrill;
+    const refsToUnlink = unlinkOnDelete ? deletingDrillRefs : [];
+    setDeletingDrill(null);
+
+    const prevDrills = drills;
+    const prevRoutines = routines;
+    const now = new Date().toISOString();
+
+    const updatedRoutines: Routine[] = refsToUnlink.map(({ routine }) =>
+      sanitizeRoutine({
+        ...routine,
+        items: routine.items.map((it) =>
+          it.drillId === drill.id ? { ...it, drillId: '' } : it
+        ),
+        updatedAt: now,
+      })
+    );
+    const updatedRoutineMap = new Map(updatedRoutines.map((r) => [r.id, r]));
+
     setDrills((prev) => {
       const next = prev.filter((d) => d.id !== drill.id);
       if (!isFirebaseConfigured) saveLocalSnapshot({ drills: next });
       return next;
     });
+    if (updatedRoutines.length > 0) {
+      setRoutines((prev) => {
+        const next = prev.map((r) => updatedRoutineMap.get(r.id) ?? r);
+        if (!isFirebaseConfigured) saveLocalSnapshot({ routines: next });
+        return next;
+      });
+    }
     if (selectedDrillId === drill.id) {
       setSelectedDrillId(null);
     }
-    showToast(`已删除「${drill.title}」`);
+
+    showToast(
+      updatedRoutines.length > 0
+        ? `已删除「${drill.title}」并解除 ${updatedRoutines.length} 套课表关联`
+        : `已删除「${drill.title}」`
+    );
 
     trackCloudWrite(
-      () => removeDrill(drill.id),
+      async () => {
+        await Promise.all([
+          removeDrill(drill.id),
+          ...updatedRoutines.map((r) => upsertRoutine(r)),
+        ]);
+      },
       (err) => {
-        setDrills(prevSnapshot);
+        setDrills(prevDrills);
+        setRoutines(prevRoutines);
         showToast(
           err instanceof Error ? `云端删除失败：${err.message}` : '云端删除失败'
         );
@@ -527,6 +601,51 @@ export function App() {
     showToast('已导出 JSON 备份');
   };
 
+  const handleSelectBackupFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBackupError(null);
+    try {
+      const text = await file.text();
+      const parsed = parseBackupPayload(text);
+      setPendingBackup(parsed);
+    } catch (err) {
+      setPendingBackup(null);
+      setBackupError(err instanceof Error ? err.message : '读取备份文件失败');
+    }
+  };
+
+  const handleConfirmRestoreBackup = async () => {
+    if (!pendingBackup) return;
+    if (isFirebaseConfigured && !ensureCloudReady()) return;
+    setRestoringBackup(true);
+    setBackupError(null);
+    try {
+      const merged = await restoreBackupData(pendingBackup, {
+        drills,
+        routines,
+        inbox,
+      });
+      if (!isFirebaseConfigured) {
+        setDrills(merged.drills);
+        setRoutines(merged.routines);
+        setInbox(merged.inbox);
+      }
+      showToast(
+        `已恢复 ${pendingBackup.drills.length} 个动作、${pendingBackup.routines.length} 套课表、${pendingBackup.inbox.length} 条随手记`
+      );
+      setPendingBackup(null);
+      setDataSheetOpen(false);
+    } catch (err) {
+      setBackupError(
+        err instanceof Error ? `恢复失败：${err.message}` : '恢复备份失败'
+      );
+    } finally {
+      setRestoringBackup(false);
+    }
+  };
+
   return (
     <div className="min-h-dvh bg-[#F6F5F1] text-[#141413]">
       {/* Top Bar */}
@@ -747,12 +866,13 @@ export function App() {
             }
             drills={drills}
             onSaveScratchpadContent={handleSaveScratchpadContent}
-            onPromoteSnippetToNewDrill={(title, body) => {
+            onPromoteSnippetToNewDrill={(title, body, suggestedTag) => {
               const parsed = parseShareText(`${title}\n${body}`);
               setEditingDrill(null);
               setPromotePrefill({
                 title: title.slice(0, 120),
                 notes: body,
+                tags: suggestedTag ? [suggestedTag] : undefined,
                 videoLinks: parsed.url
                   ? [
                       {
@@ -852,11 +972,94 @@ export function App() {
         />
       )}
 
+      {/* Safe Drill Delete Modal (shows referencing routines & 1-click unlink) */}
+      {deletingDrill && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#141413]/45 backdrop-blur-[2px] sm:items-center sm:p-4"
+          onClick={() => setDeletingDrill(null)}
+        >
+          <div
+            className="w-full max-w-md overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#E5E2D9] px-5 py-4">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-red-600" />
+                <h3 className="text-sm font-bold text-[#141413]">
+                  确认删除动作
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeletingDrill(null)}
+                aria-label="关闭"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-[#5E5D59] hover:bg-[#EFECE5]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-4 p-5 safe-pb text-sm">
+              <p className="leading-relaxed text-[#2A2926]">
+                确定删除动作「<span className="font-bold text-[#141413]">{deletingDrill.title}</span>」吗？删除后无法恢复。
+              </p>
+
+              {deletingDrillRefs.length > 0 && (
+                <div className="space-y-2.5 rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs">
+                  <div className="font-bold text-amber-900">
+                    有 {deletingDrillRefs.length} 套课表引用了这个动作：
+                  </div>
+                  <ul className="space-y-1 text-amber-900/85">
+                    {deletingDrillRefs.map(({ routine, count }) => (
+                      <li key={routine.id} className="flex items-center justify-between gap-2">
+                        <span className="truncate font-medium">· {routine.title}</span>
+                        <span className="shrink-0 font-mono text-[11px]">
+                          {count} 处
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <label className="flex cursor-pointer items-start gap-2 border-t border-amber-200/80 pt-2.5 text-amber-950">
+                    <input
+                      type="checkbox"
+                      checked={unlinkOnDelete}
+                      onChange={(e) => setUnlinkOnDelete(e.target.checked)}
+                      className="mt-0.5 h-3.5 w-3.5 accent-[#C86D2D]"
+                    />
+                    <span>
+                      同时一键解除这些课表里的关联（保留课表项目名称与要点）
+                    </span>
+                  </label>
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setDeletingDrill(null)}
+                  className="rounded-xl border border-[#E5E2D9] px-4 py-2 text-xs font-semibold text-[#5E5D59] hover:bg-[#F6F5F1]"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmDeleteDrill}
+                  className="rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-700"
+                >
+                  {deletingDrillRefs.length > 0 && unlinkOnDelete
+                    ? '删除并解除关联'
+                    : '确认删除'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Data & Sync Info Sheet */}
       {dataSheetOpen && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-[#141413]/45 backdrop-blur-[2px] sm:items-center sm:p-4"
-          onClick={() => setDataSheetOpen(false)}
+          onClick={closeDataSheet}
         >
           <div
             className="w-full max-w-md overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl"
@@ -868,13 +1071,13 @@ export function App() {
               </h3>
               <button
                 type="button"
-                onClick={() => setDataSheetOpen(false)}
+                onClick={closeDataSheet}
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-[#5E5D59] hover:bg-[#EFECE5]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-4 p-5 text-sm">
+            <div className="space-y-4 p-5 safe-pb text-sm">
               <div className="rounded-xl bg-[#F6F5F1] p-3.5 text-xs leading-relaxed text-[#5E5D59]">
                 {isFirebaseConfigured ? (
                   <>
@@ -909,6 +1112,70 @@ export function App() {
                   <Download className="h-4 w-4" />
                   导出全部数据为 JSON 备份
                 </button>
+
+                <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#E5E2D9] bg-white px-4 py-2.5 text-xs font-semibold text-[#141413] hover:bg-[#F6F5F1]">
+                  <Upload className="h-4 w-4 text-[#C86D2D]" />
+                  <span>从 JSON 备份导入 / 恢复</span>
+                  <input
+                    type="file"
+                    accept="application/json,.json"
+                    onChange={handleSelectBackupFile}
+                    disabled={restoringBackup}
+                    className="hidden"
+                  />
+                </label>
+
+                {backupError && (
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+                    {backupError}
+                  </div>
+                )}
+
+                {pendingBackup && (
+                  <div className="space-y-2.5 rounded-xl border border-[#E5C9B0] bg-[#FBF4EE] p-3.5 text-xs">
+                    <div className="font-bold text-[#141413]">
+                      已解析备份文件
+                      {pendingBackup.exportedAt && (
+                        <span className="ml-1.5 font-mono text-[11px] font-normal text-[#8C8A83]">
+                          ({pendingBackup.exportedAt.slice(0, 10)})
+                        </span>
+                      )}
+                    </div>
+                    <p className="leading-relaxed text-[#5E5D59]">
+                      包含{' '}
+                      <span className="font-mono font-bold text-[#141413]">
+                        {pendingBackup.drills.length}
+                      </span>{' '}
+                      个动作、
+                      <span className="font-mono font-bold text-[#141413]">
+                        {pendingBackup.routines.length}
+                      </span>{' '}
+                      套课表、
+                      <span className="font-mono font-bold text-[#141413]">
+                        {pendingBackup.inbox.length}
+                      </span>{' '}
+                      条随手记。将按 ID 合并覆盖，不会删除备份里没有的新数据。
+                    </p>
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        disabled={restoringBackup}
+                        onClick={() => setPendingBackup(null)}
+                        className="rounded-lg border border-[#E5E2D9] bg-white px-3 py-1.5 text-xs font-semibold text-[#5E5D59]"
+                      >
+                        取消
+                      </button>
+                      <button
+                        type="button"
+                        disabled={restoringBackup}
+                        onClick={handleConfirmRestoreBackup}
+                        className="rounded-lg bg-[#C86D2D] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#A9571F] disabled:opacity-50"
+                      >
+                        {restoringBackup ? '正在恢复…' : '确认恢复'}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

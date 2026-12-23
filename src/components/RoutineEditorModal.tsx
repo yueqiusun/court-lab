@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp, Link2, Plus, Trash2, X } from 'lucide-react';
 import { TAG_LABELS, type Drill, type Routine, type RoutineItem } from '../types';
 import { createId } from '../lib/parsers';
 import { useEscapeKey } from '../lib/useEscapeKey';
+import { useBodyScrollLock } from '../lib/useBodyScrollLock';
 
 interface RoutineEditorModalProps {
   initialRoutine?: Routine | null;
@@ -17,7 +18,7 @@ export function RoutineEditorModal({
   onSave,
   onClose,
 }: RoutineEditorModalProps) {
-  useEscapeKey(onClose);
+  useBodyScrollLock(true);
   const isEditing = Boolean(initialRoutine);
   const [title, setTitle] = useState(initialRoutine?.title ?? '');
   const [description, setDescription] = useState(initialRoutine?.description ?? '');
@@ -29,6 +30,29 @@ export function RoutineEditorModal({
   const [newCue, setNewCue] = useState('');
   const [selectedDrillId, setSelectedDrillId] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const initialSnapshotRef = useRef<string | null>(null);
+  const currentSnapshot = useMemo(
+    () => JSON.stringify({ title, description, items }),
+    [title, description, items]
+  );
+  if (initialSnapshotRef.current === null) {
+    initialSnapshotRef.current = currentSnapshot;
+  }
+
+  const isDirty =
+    currentSnapshot !== initialSnapshotRef.current ||
+    Boolean(newTitle.trim() || newCue.trim() || selectedDrillId);
+
+  const handleAttemptClose = () => {
+    if (saving) return;
+    if (isDirty && !window.confirm('有未保存的修改，确定放弃并关闭吗？')) {
+      return;
+    }
+    onClose();
+  };
+
+  useEscapeKey(handleAttemptClose);
 
   const handleSelectDrill = (drillId: string) => {
     setSelectedDrillId(drillId);
@@ -113,7 +137,7 @@ export function RoutineEditorModal({
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleAttemptClose}
             aria-label="关闭"
             className="flex h-8 w-8 items-center justify-center rounded-lg text-[#5E5D59] hover:bg-[#EFECE5]"
           >
@@ -314,7 +338,7 @@ export function RoutineEditorModal({
           <div className="sticky bottom-0 -mx-5 -mb-5 flex items-center justify-end gap-2.5 border-t border-[#E5E2D9] bg-white px-5 py-3.5 safe-pb">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleAttemptClose}
               className="rounded-xl border border-[#E5E2D9] bg-white px-4 py-2 text-sm font-semibold text-[#5E5D59] hover:bg-[#F6F5F1]"
             >
               取消
