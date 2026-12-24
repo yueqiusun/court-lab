@@ -54,13 +54,32 @@ export function RoutineEditorModal({
 
   useEscapeKey(handleAttemptClose);
 
+  const drillMap = useMemo(() => {
+    const map = new Map<string, Drill>();
+    for (const d of drills) map.set(d.id, d);
+    return map;
+  }, [drills]);
+
+  const { focusDrills, otherDrills } = useMemo(() => {
+    const focus: Drill[] = [];
+    const other: Drill[] = [];
+    for (const d of drills) {
+      if (d.isFocus) focus.push(d);
+      else other.push(d);
+    }
+    return { focusDrills: focus, otherDrills: other };
+  }, [drills]);
+
   const handleSelectDrill = (drillId: string) => {
     setSelectedDrillId(drillId);
-    const drill = drills.find((d) => d.id === drillId);
+    const drill = drillMap.get(drillId);
     if (drill) {
       setNewTitle(drill.title);
       if (drill.tags.length > 0) {
-        setNewSection(TAG_LABELS[drill.tags[0]]);
+        const tag = drill.tags[0];
+        if (tag === 'shooting') setNewSection('投篮');
+        else if (tag === 'recovery') setNewSection('恢复');
+        else setNewSection(TAG_LABELS[tag]);
       }
     }
   };
@@ -197,82 +216,162 @@ export function RoutineEditorModal({
               </span>
             </div>
 
-            {items.map((item, idx) => (
-              <div
-                key={item.id}
-                className="space-y-2 rounded-xl border border-[#E5E2D9] bg-white p-3"
-              >
-                <div className="flex items-center gap-2">
+            {items.map((item, idx) => {
+              const isDangling = Boolean(item.drillId) && !drillMap.has(item.drillId);
+              const isLinked = Boolean(item.drillId) && drillMap.has(item.drillId);
+              return (
+                <div
+                  key={item.id}
+                  className="space-y-2 rounded-xl border border-[#E5E2D9] bg-white p-3"
+                >
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={item.section}
+                      maxLength={60}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setItems((prev) =>
+                          prev.map((it, i) => (i === idx ? { ...it, section: val } : it))
+                        );
+                      }}
+                      placeholder="分组"
+                      className="w-24 rounded-lg bg-[#F6F5F1] px-2 py-1 text-xs font-semibold text-[#C86D2D] outline-none focus:ring-1 focus:ring-[#C86D2D]"
+                    />
+                    <input
+                      type="text"
+                      value={item.title}
+                      maxLength={140}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setItems((prev) =>
+                          prev.map((it, i) => (i === idx ? { ...it, title: val } : it))
+                        );
+                      }}
+                      placeholder="项目名称"
+                      className="min-w-0 flex-1 rounded-lg bg-[#F6F5F1] px-2.5 py-1 text-xs font-semibold text-[#141413] outline-none focus:ring-1 focus:ring-[#C86D2D]"
+                    />
+                    <button
+                      type="button"
+                      aria-label="上移"
+                      disabled={idx === 0}
+                      onClick={() => moveItem(idx, -1)}
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-[#5E5D59] hover:bg-[#EFECE5] disabled:opacity-30"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="下移"
+                      disabled={idx === items.length - 1}
+                      onClick={() => moveItem(idx, 1)}
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-[#5E5D59] hover:bg-[#EFECE5] disabled:opacity-30"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="删除项目"
+                      onClick={() =>
+                        setItems((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-[#8C8A83] hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                   <input
                     type="text"
-                    value={item.section}
-                    maxLength={60}
+                    value={item.cue}
+                    maxLength={600}
                     onChange={(e) => {
                       const val = e.target.value;
                       setItems((prev) =>
-                        prev.map((it, i) => (i === idx ? { ...it, section: val } : it))
+                        prev.map((it, i) => (i === idx ? { ...it, cue: val } : it))
                       );
                     }}
-                    placeholder="分组"
-                    className="w-24 rounded-lg bg-[#F6F5F1] px-2 py-1 text-xs font-semibold text-[#C86D2D] outline-none focus:ring-1 focus:ring-[#C86D2D]"
+                    placeholder="组数 / 核心动作提示（可选）"
+                    className="w-full rounded-lg bg-[#F6F5F1] px-2.5 py-1.5 text-xs text-[#5E5D59] outline-none focus:ring-1 focus:ring-[#C86D2D]"
                   />
-                  <input
-                    type="text"
-                    value={item.title}
-                    maxLength={140}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setItems((prev) =>
-                        prev.map((it, i) => (i === idx ? { ...it, title: val } : it))
-                      );
-                    }}
-                    placeholder="项目名称"
-                    className="min-w-0 flex-1 rounded-lg bg-[#F6F5F1] px-2.5 py-1 text-xs font-semibold text-[#141413] outline-none focus:ring-1 focus:ring-[#C86D2D]"
-                  />
-                  <button
-                    type="button"
-                    aria-label="上移"
-                    disabled={idx === 0}
-                    onClick={() => moveItem(idx, -1)}
-                    className="flex h-7 w-7 items-center justify-center rounded-md text-[#5E5D59] hover:bg-[#EFECE5] disabled:opacity-30"
-                  >
-                    <ArrowUp className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="下移"
-                    disabled={idx === items.length - 1}
-                    onClick={() => moveItem(idx, 1)}
-                    className="flex h-7 w-7 items-center justify-center rounded-md text-[#5E5D59] hover:bg-[#EFECE5] disabled:opacity-30"
-                  >
-                    <ArrowDown className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="删除项目"
-                    onClick={() =>
-                      setItems((prev) => prev.filter((_, i) => i !== idx))
-                    }
-                    className="flex h-7 w-7 items-center justify-center rounded-md text-[#8C8A83] hover:bg-red-50 hover:text-red-600"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <Link2
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isDangling
+                          ? 'text-amber-600'
+                          : isLinked
+                            ? 'text-[#C86D2D]'
+                            : 'text-[#8C8A83]'
+                      }`}
+                    />
+                    <select
+                      aria-label={`「${item.title || '项目'}」关联动作`}
+                      value={item.drillId}
+                      onChange={(e) => {
+                        const nextDrillId = e.target.value;
+                        setItems((prev) =>
+                          prev.map((it, i) =>
+                            i === idx ? { ...it, drillId: nextDrillId } : it
+                          )
+                        );
+                      }}
+                      className={`min-w-0 flex-1 rounded-lg border px-2.5 py-1.5 text-xs outline-none focus:border-[#C86D2D] ${
+                        isDangling
+                          ? 'border-amber-300 bg-amber-50 text-amber-900'
+                          : 'border-[#E5E2D9] bg-[#FAF9F6] text-[#141413]'
+                      }`}
+                    >
+                      <option value="">不关联动作库</option>
+                      {isDangling && (
+                        <option value={item.drillId}>
+                          原关联动作已删除（请选择新动作或取消关联）
+                        </option>
+                      )}
+                      {focusDrills.length > 0 && (
+                        <optgroup label="FOCUS 重点动作">
+                          {focusDrills.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              ★ {d.title}
+                              {d.tags.length > 0
+                                ? ` · ${d.tags.map((t) => TAG_LABELS[t]).join('/')}`
+                                : ''}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {otherDrills.length > 0 && (
+                        <optgroup label="其他动作">
+                          {otherDrills.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.title}
+                              {d.tags.length > 0
+                                ? ` · ${d.tags.map((t) => TAG_LABELS[t]).join('/')}`
+                                : ''}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                    </select>
+                    {item.drillId && (
+                      <button
+                        type="button"
+                        title="取消关联动作"
+                        aria-label="取消关联动作"
+                        onClick={() =>
+                          setItems((prev) =>
+                            prev.map((it, i) =>
+                              i === idx ? { ...it, drillId: '' } : it
+                            )
+                          )
+                        }
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#8C8A83] hover:bg-[#EFECE5] hover:text-[#141413]"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <input
-                  type="text"
-                  value={item.cue}
-                  maxLength={600}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setItems((prev) =>
-                      prev.map((it, i) => (i === idx ? { ...it, cue: val } : it))
-                    );
-                  }}
-                  placeholder="组数 / 核心动作提示（可选）"
-                  className="w-full rounded-lg bg-[#F6F5F1] px-2.5 py-1.5 text-xs text-[#5E5D59] outline-none focus:ring-1 focus:ring-[#C86D2D]"
-                />
-              </div>
-            ))}
+              );
+            })}
 
             {/* Add new item box */}
             <div className="space-y-2.5 rounded-xl border border-dashed border-[#D6D2C7] bg-white/70 p-3.5">
@@ -286,13 +385,30 @@ export function RoutineEditorModal({
                 className="w-full rounded-lg border border-[#E5E2D9] bg-white px-3 py-2 text-xs text-[#141413] outline-none focus:border-[#C86D2D]"
               >
                 <option value="">不关联动作库（纯自定义训练项）</option>
-                {drills.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.isFocus ? '★ ' : ''}
-                    {d.title}
-                    {d.tags.length > 0 ? ` · ${d.tags.join('/')}` : ''}
-                  </option>
-                ))}
+                {focusDrills.length > 0 && (
+                  <optgroup label="FOCUS 重点动作">
+                    {focusDrills.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        ★ {d.title}
+                        {d.tags.length > 0
+                          ? ` · ${d.tags.map((t) => TAG_LABELS[t]).join('/')}`
+                          : ''}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {otherDrills.length > 0 && (
+                  <optgroup label="其他动作">
+                    {otherDrills.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.title}
+                        {d.tags.length > 0
+                          ? ` · ${d.tags.map((t) => TAG_LABELS[t]).join('/')}`
+                          : ''}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-[120px_1fr]">

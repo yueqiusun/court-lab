@@ -21,7 +21,14 @@ export function AddToRoutineModal({
 }: AddToRoutineModalProps) {
   useEscapeKey(onClose);
   useBodyScrollLock(true);
-  const defaultSection = drill.tags[0] ? TAG_LABELS[drill.tags[0]] : '专项训练';
+  const firstTag = drill.tags[0];
+  const defaultSection = !firstTag
+    ? '专项训练'
+    : firstTag === 'shooting'
+      ? '投篮'
+      : firstTag === 'recovery'
+        ? '恢复'
+        : TAG_LABELS[firstTag];
 
   const [mode, setMode] = useState<'existing' | 'new'>(
     routines.length > 0 ? 'existing' : 'new'

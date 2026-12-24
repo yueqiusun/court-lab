@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ChevronDown,
   ChevronLeft,
@@ -6,10 +6,11 @@ import {
   ChevronUp,
   ExternalLink,
   Flame,
+  Link2,
   RotateCcw,
   X,
 } from 'lucide-react';
-import type { Drill, Routine } from '../types';
+import type { Drill, Routine, RoutineItem } from '../types';
 import { getDrillThumbnail } from '../lib/drillThumbnails';
 import {
   getVideoPlatformInfo,
@@ -24,6 +25,7 @@ interface RoutineTrainingModalProps {
   routine: Routine;
   drillMap: Map<string, Drill>;
   initialIndex?: number;
+  onEditItem?: (item: RoutineItem) => void;
   onClose: () => void;
 }
 
@@ -56,12 +58,24 @@ export function RoutineTrainingModal({
   routine,
   drillMap,
   initialIndex = 0,
+  onEditItem,
   onClose,
 }: RoutineTrainingModalProps) {
   useEscapeKey(onClose);
   useBodyScrollLock(true);
 
-  const items = routine.items;
+  // Match RoutinesView section grouping order so newly added items in an existing section stay grouped
+  const items = useMemo(() => {
+    const groups: { section: string; items: RoutineItem[] }[] = [];
+    for (const item of routine.items) {
+      const sec = item.section || '训练项目';
+      const existing = groups.find((g) => g.section === sec);
+      if (existing) existing.items.push(item);
+      else groups.push({ section: sec, items: [item] });
+    }
+    return groups.flatMap((g) => g.items);
+  }, [routine.items]);
+
   const [index, setIndex] = useState(() =>
     Math.min(Math.max(0, initialIndex), Math.max(0, items.length - 1))
   );
@@ -238,6 +252,25 @@ export function RoutineTrainingModal({
                           <Flame className="h-3 w-3" />
                           FOCUS
                         </span>
+                      )}
+                      {onEditItem && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onEditItem(currentItem);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#F6F5F1] px-2.5 py-0.5 text-[11px] font-semibold text-[#5E5D59] transition hover:bg-[#EFECE5] hover:text-[#141413]"
+                        >
+                          <Link2 className="h-3 w-3 text-[#C86D2D]" />
+                          <span>
+                            {linkedDrill
+                              ? `关联：${linkedDrill.title}`
+                              : currentItem.drillId
+                                ? '关联已失效 · 重选'
+                                : '关联动作'}
+                          </span>
+                        </button>
                       )}
                     </div>
                     <h2 className="mt-2 text-[22px] font-extrabold leading-tight tracking-tight text-[#141413] sm:text-[26px]">
