@@ -160,10 +160,17 @@ export const SEED_DRILLS: Drill[] = [
     "isFocus": false,
     "notes": "",
     "recallCards": [],
-    "videoLinks": [],
+    "videoLinks": [
+      {
+        "id": "pdf-fast-break",
+        "title": "Fast Break - KP ELITE (PDF)",
+        "url": "https://court-lab-7e365.web.app/docs/fast-break-kp-elite-v1.pdf",
+        "timestamp": ""
+      }
+    ],
     "images": [],
     "notionUrl": "https://www.notion.so/42e8995ea83a8051ac53efe43d4520c7",
-    "hasNotionMedia": true,
+    "hasNotionMedia": false,
     "createdAt": "2026-12-06T08:34:00.000Z",
     "updatedAt": "2026-12-06T08:34:00.000Z"
   },
