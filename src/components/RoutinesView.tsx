@@ -8,6 +8,7 @@ import {
   Pencil,
   Play,
   Plus,
+  RotateCcw,
   Sparkles,
   Trash2,
   X,
@@ -248,6 +249,49 @@ export function RoutinesView({
     await onUpdateRoutine(updated, `已从课表移除「${itemTitle}」`);
   };
 
+  const handleToggleItemDone = (itemId: string) => {
+    if (!activeRoutine) return;
+    const now = new Date().toISOString();
+    let becomingDone = false;
+    const nextItems = activeRoutine.items.map((it) => {
+      if (it.id !== itemId) return it;
+      becomingDone = !it.done;
+      return { ...it, done: !it.done };
+    });
+    const allDoneNow =
+      nextItems.length > 0 && nextItems.every((it) => it.done);
+    const updated: Routine = {
+      ...activeRoutine,
+      items: nextItems,
+      lastTrainedAt: becomingDone ? now : activeRoutine.lastTrainedAt,
+      updatedAt: now,
+    };
+    void onUpdateRoutine(
+      updated,
+      becomingDone && allDoneNow ? '本套课表全部完成！' : ''
+    );
+  };
+
+  const handleResetAllDone = () => {
+    if (!activeRoutine) return;
+    const now = new Date().toISOString();
+    const updated: Routine = {
+      ...activeRoutine,
+      items: activeRoutine.items.map((it) => ({ ...it, done: false })),
+      updatedAt: now,
+    };
+    void onUpdateRoutine(updated, '已重置完成标记');
+  };
+
+  const doneCount = useMemo(
+    () => (activeRoutine ? activeRoutine.items.filter((it) => it.done).length : 0),
+    [activeRoutine]
+  );
+  const allDone =
+    Boolean(activeRoutine) &&
+    activeRoutine!.items.length > 0 &&
+    doneCount === activeRoutine!.items.length;
+
   const peekDrill = peekDrillId ? drillMap.get(peekDrillId) ?? null : null;
   const pickedDrill = selectedDrillId ? drillMap.get(selectedDrillId) ?? null : null;
   const isPickedDangling = Boolean(selectedDrillId) && !pickedDrill;
@@ -311,6 +355,8 @@ export function RoutinesView({
             <div className="no-scrollbar -mx-4 flex items-stretch gap-2 overflow-x-auto px-4 pb-0.5 lg:mx-0 lg:grid lg:grid-cols-1 lg:gap-2.5 lg:overflow-visible lg:px-0 lg:pb-0">
               {routines.map((r) => {
                 const isSelected = activeRoutine?.id === r.id;
+                const rDone = r.items.filter((it) => it.done).length;
+                const rAllDone = r.items.length > 0 && rDone === r.items.length;
                 return (
                   <button
                     key={r.id}
@@ -326,8 +372,18 @@ export function RoutinesView({
                       <h3 className="max-w-[11rem] truncate text-[14.5px] font-bold leading-snug text-[#141413] lg:max-w-none lg:text-[15px]">
                         {r.title}
                       </h3>
-                      <span className="shrink-0 rounded-full bg-[#F6F5F1] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#5E5D59]">
-                        {r.items.length} 项
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                          rAllDone
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : rDone > 0
+                              ? 'bg-[#F7EAE0] text-[#A9571F]'
+                              : 'bg-[#F6F5F1] text-[#5E5D59]'
+                        }`}
+                      >
+                        {rDone > 0
+                          ? `${rDone}/${r.items.length}`
+                          : `${r.items.length} 项`}
                       </span>
                     </div>
                     {r.description && (
@@ -349,12 +405,23 @@ export function RoutinesView({
               {/* Header with prominent "+ 添加项目" button */}
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E5E2D9] px-5 py-5 sm:px-6">
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-xl font-bold tracking-tight text-[#141413]">
                       {activeRoutine.title}
                     </h2>
-                    <span className="rounded-full bg-[#EFECE5] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#5E5D59]">
-                      {activeRoutine.items.length} 项
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold ${
+                        allDone
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : doneCount > 0
+                            ? 'bg-[#F7EAE0] text-[#A9571F]'
+                            : 'bg-[#EFECE5] text-[#5E5D59]'
+                      }`}
+                    >
+                      {allDone && <Check className="h-3 w-3" />}
+                      {doneCount > 0
+                        ? `${doneCount}/${activeRoutine.items.length} 已完成`
+                        : `${activeRoutine.items.length} 项`}
                     </span>
                   </div>
                   {activeRoutine.description && (
@@ -382,6 +449,17 @@ export function RoutinesView({
                     <Plus className="h-3.5 w-3.5" />
                     <span>添加项目</span>
                   </button>
+                  {doneCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleResetAllDone}
+                      title="清空本套课表的完成标记"
+                      className="inline-flex h-9 items-center gap-1 rounded-lg border border-[#E5E2D9] bg-white px-2.5 text-xs font-semibold text-[#5E5D59] transition hover:border-[#C86D2D]/40 hover:text-[#A9571F]"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>重置</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => onEditRoutine(activeRoutine)}
@@ -402,7 +480,7 @@ export function RoutinesView({
                 </div>
               </div>
 
-              {/* Grouped Items with per-item Delete button */}
+              {/* Grouped Items with Completion Toggle, Edit & Delete */}
               <div className="divide-y divide-[#EFECE5] px-5 py-3 sm:px-6">
                 {groupedSections.length === 0 ? (
                   <div className="py-10 text-center text-sm text-[#8C8A83]">
@@ -419,7 +497,7 @@ export function RoutinesView({
                       </div>
 
                       <div className="space-y-2">
-                        {group.items.map((item, idx) => {
+                        {group.items.map((item) => {
                           const linkedDrill = item.drillId
                             ? drillMap.get(item.drillId)
                             : undefined;
@@ -427,14 +505,40 @@ export function RoutinesView({
                           return (
                             <div
                               key={item.id}
-                              className="flex items-start gap-3 rounded-xl border border-[#E5E2D9] bg-white px-3.5 py-3 transition hover:border-[#CFCBC0]"
+                              className={`flex items-start gap-2.5 rounded-xl border px-3 py-3 transition sm:gap-3 sm:px-3.5 ${
+                                item.done
+                                  ? 'border-[#ECE9E1] bg-[#FAF9F6]'
+                                  : 'border-[#E5E2D9] bg-white hover:border-[#CFCBC0]'
+                              }`}
                             >
-                              {linkedDrill ? (
+                              {/* Completion Checkbox */}
+                              <button
+                                type="button"
+                                role="checkbox"
+                                aria-checked={item.done}
+                                aria-label={
+                                  item.done
+                                    ? `取消完成「${item.title}」`
+                                    : `标记完成「${item.title}」`
+                                }
+                                onClick={() => handleToggleItemDone(item.id)}
+                                className={`mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition active:scale-95 ${
+                                  item.done
+                                    ? 'border-emerald-600 bg-emerald-600 text-white'
+                                    : 'border-[#CFCBC0] bg-white text-transparent hover:border-emerald-500'
+                                }`}
+                              >
+                                <Check className="h-3.5 w-3.5 stroke-[3]" />
+                              </button>
+
+                              {linkedDrill && (
                                 <button
                                   type="button"
                                   onClick={() => setPeekDrillId(linkedDrill.id)}
                                   title={`查看「${linkedDrill.title}」要点`}
-                                  className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-[#ECE9E1] bg-[#F6F5F1] transition hover:border-[#C86D2D]/50"
+                                  className={`h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-[#ECE9E1] bg-[#F6F5F1] transition hover:border-[#C86D2D]/50 ${
+                                    item.done ? 'opacity-55' : ''
+                                  }`}
                                 >
                                   <img
                                     src={getDrillThumbnail(linkedDrill)}
@@ -443,15 +547,17 @@ export function RoutinesView({
                                     className="h-full w-full object-contain"
                                   />
                                 </button>
-                              ) : (
-                                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F6F5F1] font-mono text-[11px] font-semibold text-[#8C8A83]">
-                                  {String(idx + 1).padStart(2, '0')}
-                                </span>
                               )}
 
                               <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="text-[14.5px] font-semibold leading-snug text-[#141413]">
+                                  <span
+                                    className={`text-[14.5px] font-semibold leading-snug transition ${
+                                      item.done
+                                        ? 'text-[#8C8A83] line-through decoration-[#B8B4A9]'
+                                        : 'text-[#141413]'
+                                    }`}
+                                  >
                                     {item.title}
                                   </span>
                                   {linkedDrill && (
@@ -459,7 +565,9 @@ export function RoutinesView({
                                       type="button"
                                       onClick={() => openEditItemModal(item)}
                                       title="点击修改关联动作"
-                                      className="inline-flex items-center gap-1 rounded-md bg-[#F6F5F1] px-1.5 py-0.5 text-[11px] font-medium text-[#5E5D59] transition hover:bg-[#F7EAE0] hover:text-[#A9571F]"
+                                      className={`inline-flex items-center gap-1 rounded-md bg-[#F6F5F1] px-1.5 py-0.5 text-[11px] font-medium text-[#5E5D59] transition hover:bg-[#F7EAE0] hover:text-[#A9571F] ${
+                                        item.done ? 'opacity-60' : ''
+                                      }`}
                                     >
                                       <Link2 className="h-3 w-3 text-[#C86D2D]" />
                                       <span>{linkedDrill.title}</span>
@@ -477,7 +585,11 @@ export function RoutinesView({
                                   )}
                                 </div>
                                 {item.cue && (
-                                  <p className="mt-1 text-xs leading-relaxed text-[#5E5D59]">
+                                  <p
+                                    className={`mt-1 text-xs leading-relaxed ${
+                                      item.done ? 'text-[#9C9991]' : 'text-[#5E5D59]'
+                                    }`}
+                                  >
                                     {renderCueWithLinks(item.cue)}
                                   </p>
                                 )}
@@ -732,6 +844,7 @@ export function RoutinesView({
           drillMap={drillMap}
           initialIndex={trainingStartIndex}
           onEditItem={openEditItemModal}
+          onToggleItemDone={handleToggleItemDone}
           onClose={() => setTrainingStartIndex(null)}
         />
       )}

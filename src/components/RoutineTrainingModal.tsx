@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -26,6 +27,7 @@ interface RoutineTrainingModalProps {
   drillMap: Map<string, Drill>;
   initialIndex?: number;
   onEditItem?: (item: RoutineItem) => void;
+  onToggleItemDone?: (itemId: string) => void;
   onClose: () => void;
 }
 
@@ -59,6 +61,7 @@ export function RoutineTrainingModal({
   drillMap,
   initialIndex = 0,
   onEditItem,
+  onToggleItemDone,
   onClose,
 }: RoutineTrainingModalProps) {
   useEscapeKey(onClose);
@@ -146,6 +149,7 @@ export function RoutineTrainingModal({
   };
 
   const isLast = safeIndex >= items.length - 1;
+  const doneCount = items.filter((it) => it.done).length;
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[#F6F5F1] text-[#141413]">
@@ -162,6 +166,14 @@ export function RoutineTrainingModal({
               <span className="font-mono text-[#5E5D59]">
                 {items.length > 0 ? `${safeIndex + 1} / ${items.length}` : '0 / 0'}
               </span>
+              {doneCount > 0 && (
+                <>
+                  <span>·</span>
+                  <span className="font-mono text-emerald-600">
+                    已完成 {doneCount}
+                  </span>
+                </>
+              )}
             </div>
           </div>
 
@@ -190,12 +202,18 @@ export function RoutineTrainingModal({
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
                     active
                       ? 'bg-[#141413] text-white'
-                      : 'bg-[#F6F5F1] text-[#5E5D59] hover:bg-[#EFECE5]'
+                      : it.done
+                        ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                        : 'bg-[#F6F5F1] text-[#5E5D59] hover:bg-[#EFECE5]'
                   }`}
                 >
-                  <span className="font-mono text-[10.5px] opacity-75">
-                    {i + 1}
-                  </span>
+                  {it.done ? (
+                    <Check className="h-3 w-3 stroke-[3]" />
+                  ) : (
+                    <span className="font-mono text-[10.5px] opacity-75">
+                      {i + 1}
+                    </span>
+                  )}
                   <span className="max-w-[9rem] truncate">{it.title}</span>
                 </button>
               );
@@ -375,32 +393,52 @@ export function RoutineTrainingModal({
         </div>
       </main>
 
-      {/* Bottom One-Handed Thumb Navigation (No checkboxes, no timer) */}
-      {items.length > 0 && (
+      {/* Bottom One-Handed Thumb Navigation */}
+      {items.length > 0 && currentItem && (
         <footer className="safe-pb shrink-0 border-t border-[#E5E2D9] bg-white/95 px-4 pt-3 backdrop-blur-md">
-          <div className="mx-auto grid max-w-2xl grid-cols-2 gap-3">
+          <div
+            className={`mx-auto grid max-w-2xl gap-2.5 ${
+              onToggleItemDone ? 'grid-cols-[1fr_1.3fr_1fr]' : 'grid-cols-2'
+            }`}
+          >
             <button
               type="button"
               onClick={handlePrev}
               disabled={safeIndex === 0}
-              className="flex h-13 items-center justify-center gap-1.5 rounded-2xl border border-[#E5E2D9] bg-white text-[15px] font-bold text-[#141413] transition hover:bg-[#F6F5F1] active:scale-[0.99] disabled:opacity-35"
+              className="flex h-13 items-center justify-center gap-1 rounded-2xl border border-[#E5E2D9] bg-white text-[14px] font-bold text-[#141413] transition hover:bg-[#F6F5F1] active:scale-[0.99] disabled:opacity-35"
             >
               <ChevronLeft className="h-5 w-5" />
-              上一个
+              <span>上一个</span>
             </button>
+
+            {onToggleItemDone && (
+              <button
+                type="button"
+                onClick={() => onToggleItemDone(currentItem.id)}
+                className={`flex h-13 items-center justify-center gap-1.5 rounded-2xl border text-[14.5px] font-bold transition active:scale-[0.99] ${
+                  currentItem.done
+                    ? 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700'
+                    : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                }`}
+              >
+                <Check className="h-4.5 w-4.5 stroke-[2.5]" />
+                <span>{currentItem.done ? '已完成' : '标记完成'}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleNext}
-              className="flex h-13 items-center justify-center gap-1.5 rounded-2xl bg-[#141413] text-[15px] font-bold text-white transition hover:bg-[#2B2B29] active:scale-[0.99]"
+              className="flex h-13 items-center justify-center gap-1 rounded-2xl bg-[#141413] text-[14px] font-bold text-white transition hover:bg-[#2B2B29] active:scale-[0.99]"
             >
               {isLast ? (
                 <>
-                  <RotateCcw className="h-4.5 w-4.5" />
-                  回到第 1 项
+                  <RotateCcw className="h-4 w-4" />
+                  <span>第 1 项</span>
                 </>
               ) : (
                 <>
-                  下一个
+                  <span>下一个</span>
                   <ChevronRight className="h-5 w-5" />
                 </>
               )}

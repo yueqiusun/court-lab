@@ -397,7 +397,9 @@ export function App() {
       return next;
     });
 
-    if (customToast) {
+    if (customToast === '') {
+      // silent optimistic update (e.g. toggling item completion)
+    } else if (customToast) {
       showToast(customToast);
     } else {
       showToast(editingRoutine ? '课表已保存' : `已保存课表「${clean.title}」`);
