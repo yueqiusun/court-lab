@@ -67,3 +67,13 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Prevent iOS Safari / standalone PWA from auto-zooming (and misaligning fixed bottom nav)
+   when focusing <16px inputs inside modals on touch screens. */
+@media (max-width: 767px) {
+  .fixed input:not([type="checkbox"]):not([type="radio"]),
+  .fixed textarea,
+  .fixed select {
+    font-size: 16px;
+  }
+}

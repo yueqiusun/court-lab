@@ -308,7 +308,7 @@ export function RoutinesView({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-1">
+            <div className="no-scrollbar -mx-4 flex items-stretch gap-2 overflow-x-auto px-4 pb-0.5 lg:mx-0 lg:grid lg:grid-cols-1 lg:gap-2.5 lg:overflow-visible lg:px-0 lg:pb-0">
               {routines.map((r) => {
                 const isSelected = activeRoutine?.id === r.id;
                 return (
@@ -316,14 +316,14 @@ export function RoutinesView({
                     key={r.id}
                     type="button"
                     onClick={() => setSelectedId(r.id)}
-                    className={`w-full rounded-2xl border p-3.5 text-left transition sm:p-4 ${
+                    className={`shrink-0 rounded-2xl border px-3.5 py-2.5 text-left transition lg:w-full lg:p-4 ${
                       isSelected
                         ? 'border-[#141413] bg-white shadow-xs'
                         : 'border-[#E5E2D9] bg-white hover:border-[#C5C0B4]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="truncate text-[15px] font-bold leading-snug text-[#141413]">
+                      <h3 className="max-w-[11rem] truncate text-[14.5px] font-bold leading-snug text-[#141413] lg:max-w-none lg:text-[15px]">
                         {r.title}
                       </h3>
                       <span className="shrink-0 rounded-full bg-[#F6F5F1] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#5E5D59]">
@@ -331,7 +331,7 @@ export function RoutinesView({
                       </span>
                     </div>
                     {r.description && (
-                      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#5E5D59]">
+                      <p className="mt-1.5 hidden line-clamp-2 text-xs leading-relaxed text-[#5E5D59] lg:block">
                         {r.description}
                       </p>
                     )}

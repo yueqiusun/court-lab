@@ -183,7 +183,7 @@ export function RoutineEditorModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="例如：投篮热身 30 分钟 / 篮下终结专项 / 居家协调…"
-              className="w-full rounded-xl border border-[#E5E2D9] bg-white px-3.5 py-2.5 text-[15px] font-medium text-[#141413] outline-none placeholder:text-[#8C8A83] focus:border-[#C86D2D]"
+              className="w-full rounded-xl border border-[#E5E2D9] bg-white px-3.5 py-2.5 text-base font-medium text-[#141413] outline-none placeholder:text-[#8C8A83] focus:border-[#C86D2D] sm:text-[15px]"
             />
           </div>
 
@@ -201,7 +201,7 @@ export function RoutineEditorModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="适用场景、预计时长或重点目标"
-              className="w-full rounded-xl border border-[#E5E2D9] bg-white px-3.5 py-2 text-sm text-[#141413] outline-none placeholder:text-[#8C8A83] focus:border-[#C86D2D]"
+              className="w-full rounded-xl border border-[#E5E2D9] bg-white px-3.5 py-2 text-base text-[#141413] outline-none placeholder:text-[#8C8A83] focus:border-[#C86D2D] sm:text-sm"
             />
           </div>
 

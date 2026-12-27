@@ -145,6 +145,30 @@ export function App() {
   useEscapeKey(() => setDeletingDrill(null), Boolean(deletingDrill));
   useBodyScrollLock(dataSheetOpen || Boolean(deletingDrill));
 
+  // iOS standalone PWA: after a form input blurs and the virtual keyboard closes,
+  // WebKit can occasionally leave `fixed bottom-0` displaced downward by ~30px.
+  // Re-anchoring scroll position after blur forces fixed bars back into place.
+  useEffect(() => {
+    let timer: number | null = null;
+    const onFocusOut = () => {
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const el = document.activeElement;
+        const isInputFocused =
+          el instanceof HTMLElement &&
+          ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
+        if (!isInputFocused && document.body.style.position !== 'fixed') {
+          window.scrollTo(window.scrollX, window.scrollY);
+        }
+      }, 220);
+    };
+    window.addEventListener('focusout', onFocusOut);
+    return () => {
+      window.removeEventListener('focusout', onFocusOut);
+      if (timer) window.clearTimeout(timer);
+    };
+  }, []);
+
   const showToast = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => {
@@ -894,7 +918,7 @@ export function App() {
       {/* Mobile Bottom Tab Bar (iOS PWA safe-area) */}
       <nav
         aria-label="移动端底部导航"
-        className="safe-pb fixed inset-x-0 bottom-0 z-30 border-t border-[#E5E2D9] bg-[#F6F5F1]/95 backdrop-blur-md md:hidden"
+        className="safe-pb fixed inset-x-0 bottom-0 z-30 transform-gpu border-t border-[#E5E2D9] bg-[#F6F5F1]/95 backdrop-blur-md md:hidden"
       >
         <div className="grid grid-cols-3 px-2 pt-1.5">
           <button
